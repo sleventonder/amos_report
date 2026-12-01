@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMOS Workorder Text Overview Düzenleyici &amp; Logbook / MEL Çıkarıcı</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Tahoma, sans-serif; }
+  html, body { width: 100%; height: 100%; background: #0f172a; color: #f1f5f9; font-size: 12px; }
+  .app { display: flex; flex-direction: column; height: 100%; padding: 8px; gap: 6px; }
+  .toolbar {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    background: #1e293b; padding: 7px 9px; border-radius: 5px; border: 1px solid #334155;
+  }
+  .brand { font-weight: 700; color: #38bdf8; margin-right: 4px; font-size: 13px; }
+  input[type="text"], select {
+    background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+    border-radius: 4px; padding: 4px 6px; font-size: 11px;
+  }
+  input[type="text"] { width: 145px; }
+  .sub-search-inp { width: 210px !important; border-color: #38bdf8 !important; }
+  .chk-lbl { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #fbbf24; font-weight: 700; cursor: pointer; }
+  button {
+    border: none; color: #fff; padding: 4px 9px; border-radius: 4px;
+    cursor: pointer; font-weight: 700; font-size: 11px;
+  }
+  button:hover { filter: brightness(1.08); }
+  .btn-blue { background: #2563eb; }
+  .btn-green { background: #059669; }
+  .btn-amber { background: #d97706; }
+  .btn-purple { background: #7c3aed; }
+  .btn-slate { background: #475569; }
+  .btn-teal { background: #0d9488; }
+  .btn-red { background: #dc2626; }
+
+  .ms-wrap { position: relative; display: inline-block; }
+  .ms-btn {
+    background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+    padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    min-width: 96px; text-align: left;
+  }
+  .ms-btn.active-filter { border-color: #38bdf8; color: #38bdf8; }
+  .ms-menu {
+    display: none; position: absolute; top: 100%; left: 0; z-index: 999;
+    min-width: 205px; max-height: 270px; overflow-y: auto;
+    background: #1e293b; border: 1px solid #475569; border-radius: 4px;
+    padding: 5px; box-shadow: 0 6px 16px rgba(0,0,0,0.45); margin-top: 2px;
+  }
+  .ms-menu.open { display: block; }
+  .ms-actions {
+    display: flex; justify-content: space-between; gap: 4px;
+    padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #334155;
+  }
+  .ms-mini-btn {
+    background: #334155; color: #e2e8f0; padding: 2px 6px;
+    font-size: 10px; border-radius: 3px; font-weight: 700;
+  }
+  .ms-item {
+    display: flex; align-items: center; gap: 6px; padding: 3px 4px;
+    font-size: 11px; color: #f1f5f9; cursor: pointer; border-radius: 3px;
+  }
+  .ms-item:hover { background: #0f172a; }
+  .ms-blank-lbl { color: #fbbf24; font-weight: 700; }
+
+  .tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tab-btn {
+    background: #1e293b; color: #94a3b8; border: 1px solid #334155;
+    padding: 5px 12px; border-radius: 4px; font-size: 11px; font-weight: 700;
+  }
+  .tab-btn.active { background: #2563eb; color: #ffffff; border-color: #3b82f6; }
+  .tab-btn.has-new { border-color: #10b981; color: #6ee7b7; }
+  .tab-btn.active.has-new { background: #059669; color: #ffffff; border-color: #34d399; }
+
+  .main { display: flex; flex: 1; gap: 0; min-height: 0; }
+  .pane-full {
+    flex: 1; display: flex; flex-direction: column; min-width: 0;
+    background: #1e293b; border: 1px solid #334155; border-radius: 5px; overflow: hidden;
+  }
+  .grid-pane {
+    flex: 1.85; display: flex; flex-direction: column; min-width: 280px;
+    background: #1e293b; border: 1px solid #334155; border-radius: 5px; overflow: hidden;
+  }
+  .split-resizer {
+    width: 7px; cursor: col-resize; background: transparent;
+    display: flex; align-items: center; justify-content: center; user-select: none;
+    flex-shrink: 0;
+  }
+  .split-resizer:hover, .split-resizer.dragging { background: rgba(56, 189, 248, 0.22); }
+  .split-resizer::after {
+    content: ""; width: 2px; height: 36px; border-radius: 2px; background: #475569;
+  }
+  .split-resizer:hover::after, .split-resizer.dragging::after { background: #38bdf8; }
+  .detail-pane {
+    flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 240px;
+    background: #1e293b; border: 1px solid #334155; border-radius: 5px; padding: 10px; overflow-y: auto;
+  }
+
+  .rep-horiz-bar {
+    display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center;
+    background: #111827; padding: 6px 8px; border-bottom: 1px solid #334155;
+    max-height: 76px; overflow-y: auto;
+  }
+  .rep-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #1e293b; border: 1px solid #475569; border-radius: 4px;
+    padding: 2px 7px; font-size: 10px; color: #f1f5f9; cursor: pointer;
+  }
+  .rep-chip.active { border-color: #fbbf24; background: #292524; color: #fde68a; font-weight: 700; }
+  .rep-empty { color: #94a3b8; font-size: 11px; font-style: italic; }
+
+  .new-summary-bar {
+    display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; align-items: center;
+    background: #111827; padding: 7px 10px; border-bottom: 1px solid #334155;
+  }
+  .new-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    border: 1px solid #475569; background: #1e293b; color: #e2e8f0; cursor: pointer;
+  }
+  .new-pill.active { outline: 2px solid #38bdf8; }
+  .pill-added { border-color: #10b981; color: #6ee7b7; background: #064e3b; }
+  .pill-changed { border-color: #f59e0b; color: #fde68a; background: #451a03; }
+  .pill-status { border-color: #38bdf8; color: #bae6fd; background: #0c4a6e; }
+
+  .sub-bar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: #162032; padding: 6px 8px; border-bottom: 1px solid #334155;
+  }
+  .ac-banner {
+    background: #172554; color: #93c5fd; border-bottom: 1px solid #1e40af;
+    padding: 6px 10px; font-weight: 700; font-size: 12px;
+  }
+  .ac-group-row td {
+    background: #1e3a8a !important; color: #ffffff !important;
+    font-weight: 700; text-align: center; font-size: 12px; letter-spacing: 0.5px;
+  }
+  .tbl-wrap { flex: 1; overflow: auto; }
+  table { border-collapse: collapse; table-layout: fixed; width: auto; }
+  th {
+    position: relative; background: #0f172a; color: #94a3b8;
+    text-align: left; padding: 6px 12px 6px 8px; border-bottom: 1px solid #334155; font-size: 11px;
+    cursor: grab; user-select: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  th:hover { color: #38bdf8; background: #162032; }
+  th.drag-over { border-left: 3px solid #38bdf8; background: #1e3a8a; color: #ffffff; }
+  .sort-btn { color: #38bdf8; margin-left: 5px; font-size: 10px; cursor: pointer; }
+  .col-resizer {
+    position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+    cursor: col-resize; user-select: none; background: transparent;
+  }
+  .col-resizer:hover { background: #38bdf8; }
+  td {
+    padding: 5px 8px; border-bottom: 1px solid #293548; vertical-align: top;
+    font-size: 11px; color: #e2e8f0; white-space: pre-line; word-wrap: break-word;
+    user-select: text; -webkit-user-select: text;
+  }
+  tr.row-new td:first-child { border-left: 4px solid #10b981; }
+  tr.row-changed td:first-child { border-left: 4px solid #f59e0b; }
+  tr.row-status td:first-child { border-left: 4px solid #38bdf8; }
+  tr.selected td { background: #1d4ed8; color: #ffffff; }
+
+  .badge-open { color: #fbbf24; font-weight: 700; }
+  .badge-closed { color: #34d399; font-weight: 700; }
+  .badge-mel { color: #f87171; font-weight: 700; }
+  .tag-new { color: #34d399; font-weight: 700; }
+  .tag-changed { color: #fbbf24; font-weight: 700; }
+  .tag-status { color: #38bdf8; font-weight: 700; }
+
+  .field-row { display: flex; gap: 6px; align-items: center; }
+  .field-grp { display: flex; flex-direction: column; gap: 3px; }
+  .field-grp.grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .field-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .field-grp label { color: #94a3b8; font-size: 10px; font-weight: 700; }
+  .font-ctrl { display: inline-flex; align-items: center; gap: 4px; }
+  .font-btn {
+    background: #334155; color: #f8fafc; padding: 1px 6px;
+    font-size: 10px; border-radius: 3px; font-weight: 700;
+  }
+  .font-val { color: #38bdf8; font-size: 10px; font-weight: 700; min-width: 28px; text-align: center; }
+  .field-grp input, .field-grp textarea {
+    width: 100%; background: #0f172a; color: #f8fafc;
+    border: 1px solid #475569; border-radius: 4px; padding: 6px 8px; font-size: 11px;
+  }
+  .field-grp.grow textarea {
+    flex: 1; resize: vertical; min-height: 155px;
+    font-family: Consolas, monospace; line-height: 1.45;
+  }
+  .status {
+    background: #1e293b; border: 1px solid #334155; border-radius: 4px;
+    padding: 5px 9px; font-size: 11px; color: #38bdf8; font-weight: 600;
+  }
+  .hidden { display: none !important; }
+  #filePicker { display: none; }
+</style>
+<script>
+  if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  var STORAGE_KEY = "amos_overview_layout_v1";
+  var BLANK_TOKEN = "__BLANK__";
+  var BLANK_LABEL = "(Boş / Eksik)";
+
+  var allRecords = [];
+  var filteredRecords = [];
+  var melRecords = [];
+  var melFilteredRecords = [];
+  var selectedIndex = -1;
+  var activeTab = "all";
+  var maxIssueTimestamp = 0;
+  var maxActivityTimestamp = 0;
+
+  var prevSnapshotMap = null;
+  var hasShiftBaseline = false;
+  var newItemsList = [];
+  var newItemsFiltered = [];
+  var newCategoryFilter = "ALL";
+
+  var selectedAcMap = {};
+  var selectedStationMap = {};
+  var selectedAtaMap = {};
+  var selectedMelRefMap = {};
+  var selectedMelCatMap = {};
+
+  var repetitiveGroups = [];
+  var repetitiveDisplayRows = [];
+  var selectedRepKeyMap = {};
+  var ignoredRepKeyMap = {};
+
+  var detailFontSize = 12;
+  var detailPaneWidth = 420;
+
+  var mainSortKey = "";
+  var mainSortAsc = true;
+  var melSortKey = "ac";
+  var melSortAsc = true;
+  var repSortKey = "chp";
+  var repSortAsc = true;
+  var newSortKey = "changeType";
+  var newSortAsc = true;
+
+  var dragState = { viewKey: "", fromIdx: -1 };
+  var resizeState = { active: false, viewKey: "", colIdx: -1, startX: 0, startWidth: 100, thEl: null, tableEl: null };
+  var splitDragState = { active: false, startX: 0, startDetailWidth: 420 };
+
+  function cloneColumns(src) {
+    var out = {};
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      out[k] = [];
+      for (var i = 0; i < src[k].length; i++) {
+        var item = src[k][i];
+        out[k].push({
+          id: item.id,
+          label: item.label,
+          sortKey: item.sortKey,
+          visible: !!item.visible,
+          width: item.width || 110
+        });
+      }
+    }
+    return out;
+  }
+
+  var DEFAULT_COLUMNS = {
+    all: [
+      { id: "changeFlag", label: "Vardiya", sortKey: "changeType", visible: true, width: 95 },
+      { id: "wo", label: "W/O", sortKey: "wo", visible: true, width: 85 },
+      { id: "status", label: "Durum", sortKey: "status", visible: true, width: 75 },
+      { id: "ac", label: "A/C", sortKey: "ac", visible: true, width: 70 },
+      { id: "ata", label: "ATA", sortKey: "ata", visible: true, width: 85 },
+      { id: "date", label: "Açılış Tarihi", sortKey: "ts", visible: true, width: 120 },
+      { id: "lastAct", label: "Son İşlem / Sign", sortKey: "lastTs", visible: true, width: 155 },
+      { id: "melRef", label: "MEL Ref", sortKey: "melRef", visible: true, width: 85 },
+      { id: "work_steps", label: "Work Steps", sortKey: "work_steps", visible: true, width: 320 },
+      { id: "actions", label: "Actions", sortKey: "actions", visible: false, width: 260 },
+      { id: "station", label: "Station", sortKey: "station", visible: false, width: 85 }
+    ],
+    logbook: [
+      { id: "no", label: "NO", sortKey: "", visible: true, width: 55 },
+      { id: "chp", label: "CHP", sortKey: "", visible: true, width: 65 },
+      { id: "date", label: "DATE", sortKey: "", visible: true, width: 100 },
+      { id: "description", label: "DESCRIPTION", sortKey: "", visible: true, width: 340 },
+      { id: "action", label: "ACTION", sortKey: "", visible: true, width: 380 },
+      { id: "remarks", label: "REMARKS", sortKey: "", visible: true, width: 115 }
+    ],
+    mel: [
+      { id: "ac", label: "A/C", sortKey: "ac", visible: true, width: 70 },
+      { id: "wo", label: "W/O", sortKey: "wo", visible: true, width: 85 },
+      { id: "status", label: "Durum", sortKey: "status", visible: true, width: 75 },
+      { id: "ata", label: "ATA", sortKey: "ata", visible: true, width: 85 },
+      { id: "melRef", label: "MEL Ref", sortKey: "melRef", visible: true, width: 95 },
+      { id: "melCat", label: "Cat", sortKey: "melCat", visible: true, width: 65 },
+      { id: "date", label: "Tarih", sortKey: "ts", visible: true, width: 100 },
+      { id: "description", label: "Description", sortKey: "work_steps", visible: true, width: 300 },
+      { id: "action", label: "Action", sortKey: "actions", visible: true, width: 320 }
+    ],
+    repetitive: [
+      { id: "chp", label: "ATA Chp", sortKey: "chp", visible: true, width: 75 },
+      { id: "ac", label: "A/C", sortKey: "ac", visible: true, width: 70 },
+      { id: "wo", label: "W/O", sortKey: "wo", visible: true, width: 85 },
+      { id: "status", label: "Durum", sortKey: "status", visible: true, width: 75 },
+      { id: "ata", label: "ATA", sortKey: "ata", visible: true, width: 85 },
+      { id: "date", label: "Tarih", sortKey: "ts", visible: true, width: 105 },
+      { id: "melRef", label: "MEL Ref", sortKey: "melRef", visible: true, width: 85 },
+      { id: "description", label: "Description", sortKey: "work_steps", visible: true, width: 310 },
+      { id: "action", label: "Action", sortKey: "actions", visible: true, width: 310 }
+    ],
+    newItems: [
+      { id: "changeType", label: "Değişim Türü", sortKey: "changeType", visible: true, width: 115 },
+      { id: "changeDetail", label: "Fark Özeti", sortKey: "changeDetail", visible: true, width: 165 },
+      { id: "ac", label: "A/C", sortKey: "ac", visible: true, width: 70 },
+      { id: "wo", label: "W/O", sortKey: "wo", visible: true, width: 85 },
+      { id: "status", label: "Durum", sortKey: "status", visible: true, width: 75 },
+      { id: "ata", label: "ATA", sortKey: "ata", visible: true, width: 85 },
+      { id: "lastAct", label: "Son İşlem / Sign", sortKey: "lastTs", visible: true, width: 155 },
+      { id: "description", label: "Work Steps", sortKey: "work_steps", visible: true, width: 290 },
+      { id: "action", label: "Actions", sortKey: "actions", visible: true, width: 290 }
+    ]
+  };
+
+  var viewColumns = cloneColumns(DEFAULT_COLUMNS);
+
+  var MONTHS = {
+    "jan": 0, "feb": 1, "mar": 2, "apr": 3, "may": 4, "jun": 5,
+    "jul": 6, "aug": 7, "sep": 8, "oct": 9, "nov": 10, "dec": 11
+  };
+
+  function trimS(v) {
+    return String(v === null || v === undefined ? "" : v).replace(/^\s+|\s+$/g, "");
+  }
+
+  function setText(id, txt) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = String(txt === null || txt === undefined ? "" : txt);
+  }
+
+  function setVal(id, val) {
+    var el = document.getElementById(id);
+    if (el) el.value = String(val === null || val === undefined ? "" : val);
+  }
+
+  function getVal(id, fallback) {
+    var el = document.getElementById(id);
+    return el ? el.value : (fallback || "");
+  }
+
+  function syncSearchInputs(sourceId) {
+    var srcVal = getVal(sourceId, "");
+    if (sourceId !== "searchBox") setVal("searchBox", srcVal);
+    if (sourceId !== "subSearchBox") setVal("subSearchBox", srcVal);
+    applyFilter();
+  }
+
+  function clearSearchInputs() {
+    setVal("searchBox", "");
+    setVal("subSearchBox", "");
+    applyFilter();
+  }
+
+  function matchesSearchQuery(haystack, rawQuery) {
+    var q = trimS(rawQuery).toLowerCase();
+    if (!q) return true;
+    var tokens = q.split(/\s+/);
+    for (var i = 0; i < tokens.length; i++) {
+      if (tokens[i] && haystack.indexOf(tokens[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  function applySplitPaneWidths() {
+    var det = document.getElementById("detailPane");
+    var grd = document.getElementById("gridPane");
+    if (!det || !grd) return;
+    if (detailPaneWidth < 240) detailPaneWidth = 240;
+    if (detailPaneWidth > 900) detailPaneWidth = 900;
+    det.style.flex = "0 0 " + detailPaneWidth + "px";
+    det.style.width = detailPaneWidth + "px";
+    grd.style.flex = "1 1 auto";
+    grd.style.width = "auto";
+  }
+
+  function saveColumnLayoutToDisk() {
+    try {
+      var ignoredArr = [];
+      for (var k in ignoredRepKeyMap) {
+        if (Object.prototype.hasOwnProperty.call(ignoredRepKeyMap, k) && ignoredRepKeyMap[k]) ignoredArr.push(k);
+      }
+      var compact = {
+        detailFontSize: detailFontSize,
+        detailPaneWidth: detailPaneWidth,
+        ignoredRepKeys: ignoredArr,
+        views: {}
+      };
+      for (var vk in viewColumns) {
+        if (!Object.prototype.hasOwnProperty.call(viewColumns, vk)) continue;
+        compact.views[vk] = [];
+        for (var i = 0; i < viewColumns[vk].length; i++) {
+          compact.views[vk].push({
+            id: viewColumns[vk][i].id,
+            visible: !!viewColumns[vk][i].visible,
+            width: viewColumns[vk][i].width || 110
+          });
+        }
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch (e) {}
+  }
+
+  function loadColumnLayoutFromDisk() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (!saved || typeof saved !== "object") return;
+
+      if (typeof saved.detailFontSize === "number" && saved.detailFontSize >= 9 && saved.detailFontSize <= 28) {
+        detailFontSize = saved.detailFontSize;
+      }
+      if (typeof saved.detailPaneWidth === "number" && saved.detailPaneWidth >= 240 && saved.detailPaneWidth <= 900) {
+        detailPaneWidth = saved.detailPaneWidth;
+      }
+
+      ignoredRepKeyMap = {};
+      if (Array.isArray(saved.ignoredRepKeys)) {
+        for (var g = 0; g < saved.ignoredRepKeys.length; g++) {
+          ignoredRepKeyMap[saved.ignoredRepKeys[g]] = true;
+        }
+      }
+
+      var viewsObj = saved.views || saved;
+      for (var vk in DEFAULT_COLUMNS) {
+        if (!Object.prototype.hasOwnProperty.call(DEFAULT_COLUMNS, vk) || !viewsObj[vk]) continue;
+        var defList = DEFAULT_COLUMNS[vk];
+        var defMap = {};
+        for (var d = 0; d < defList.length; d++) {
+          defMap[defList[d].id] = {
+            id: defList[d].id,
+            label: defList[d].label,
+            sortKey: defList[d].sortKey,
+            visible: !!defList[d].visible,
+            width: defList[d].width || 110
+          };
+        }
+
+        var merged = [];
+        var used = {};
+        for (var s = 0; s < viewsObj[vk].length; s++) {
+          var sItem = viewsObj[vk][s];
+          if (sItem && sItem.id && defMap[sItem.id] && !used[sItem.id]) {
+            var baseCol = defMap[sItem.id];
+            baseCol.visible = (typeof sItem.visible === "boolean") ? sItem.visible : baseCol.visible;
+            if (typeof sItem.width === "number" && sItem.width >= 40) baseCol.width = sItem.width;
+            merged.push(baseCol);
+            used[sItem.id] = true;
+          }
+        }
+        for (var r = 0; r < defList.length; r++) {
+          if (!used[defList[r].id]) merged.push(defMap[defList[r].id]);
+        }
+        viewColumns[vk] = merged;
+      }
+    } catch (e) {}
+  }
+
+  function getRecordUniqueKey(r) {
+    return (trimS(r.ac) || "UNKNOWN") + "::" + (trimS(r.wo) || "");
+  }
+
+  function buildSnapshotFromRecords(records) {
+    var map = {};
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      var k = getRecordUniqueKey(r);
+      if (!k || k === "UNKNOWN::") continue;
+      map[k] = {
+        wo: trimS(r.wo),
+        ac: trimS(r.ac),
+        ata: trimS(r.ata),
+        status: trimS(r.status),
+        station: trimS(r.station),
+        work_steps: formatMultiLineBlock(r.work_steps),
+        actions: formatMultiLineBlock(r.actions)
+      };
+    }
+    return map;
+  }
+
+  function evaluateShiftDiff(records) {
+    newItemsList = [];
+    if (!hasShiftBaseline || !prevSnapshotMap) {
+      for (var i = 0; i < records.length; i++) {
+        records[i].changeType = "";
+        records[i].changeDetail = "";
+      }
+      prevSnapshotMap = buildSnapshotFromRecords(records);
+      hasShiftBaseline = true;
+      updateNewItemsSummaryAndTab();
+      return;
+    }
+
+    var addedCnt = 0, changedCnt = 0, statusCnt = 0;
+
+    for (var j = 0; j < records.length; j++) {
+      var r = records[j];
+      var k = getRecordUniqueKey(r);
+      var prev = prevSnapshotMap[k];
+
+      if (!prev) {
+        r.changeType = "YENİ";
+        r.changeDetail = "Yeni girilen iş emri (" + (r.status || "-") + ")";
+        addedCnt++;
+        newItemsList.push(r);
+      } else {
+        var statusChanged = (trimS(prev.status) !== trimS(r.status));
+        var contentChanged = (
+          formatMultiLineBlock(prev.work_steps) !== formatMultiLineBlock(r.work_steps) ||
+          formatMultiLineBlock(prev.actions) !== formatMultiLineBlock(r.actions) ||
+          trimS(prev.ata) !== trimS(r.ata) ||
+          trimS(prev.station) !== trimS(r.station)
+        );
+
+        if (statusChanged && contentChanged) {
+          r.changeType = "DURUM + İÇERİK";
+          r.changeDetail = (prev.status || "-") + " -> " + (r.status || "-") + " & İçerik güncellendi";
+          statusCnt++;
+          changedCnt++;
+          newItemsList.push(r);
+        } else if (statusChanged) {
+          r.changeType = "DURUM DEĞİŞTİ";
+          r.changeDetail = (prev.status || "-") + " -> " + (r.status || "-");
+          statusCnt++;
+          newItemsList.push(r);
+        } else if (contentChanged) {
+          r.changeType = "İÇERİK DEĞİŞTİ";
+          var diffs = [];
+          if (formatMultiLineBlock(prev.work_steps) !== formatMultiLineBlock(r.work_steps)) diffs.push("Work Steps");
+          if (formatMultiLineBlock(prev.actions) !== formatMultiLineBlock(r.actions)) diffs.push("Actions");
+          if (trimS(prev.ata) !== trimS(r.ata)) diffs.push("ATA");
+          if (trimS(prev.station) !== trimS(r.station)) diffs.push("Station");
+          r.changeDetail = diffs.join(" / ") + " değişti";
+          changedCnt++;
+          newItemsList.push(r);
+        } else {
+          r.changeType = "";
+          r.changeDetail = "";
+        }
+      }
+    }
+
+    prevSnapshotMap = buildSnapshotFromRecords(records);
+    updateNewItemsSummaryAndTab(addedCnt, changedCnt, statusCnt);
+  }
+
+  function resetShiftBaseline() {
+    prevSnapshotMap = buildSnapshotFromRecords(allRecords);
+    hasShiftBaseline = true;
+    for (var i = 0; i < allRecords.length; i++) {
+      allRecords[i].changeType = "";
+      allRecords[i].changeDetail = "";
+    }
+    newItemsList = [];
+    updateNewItemsSummaryAndTab(0, 0, 0);
+    applyFilter();
+    setStatus("Vardiya karşılaştırma referansı mevcut dosyaya sıfırlandı.");
+  }
+
+  function setNewCategoryFilter(cat) {
+    newCategoryFilter = cat || "ALL";
+    renderNewItemsTable();
+  }
+
+  function updateNewItemsSummaryAndTab(addedCnt, changedCnt, statusCnt) {
+    var aCnt = 0, cCnt = 0, sCnt = 0;
+    for (var i = 0; i < newItemsList.length; i++) {
+      var t = newItemsList[i].changeType;
+      if (t === "YENİ") aCnt++;
+      else if (t === "İÇERİK DEĞİŞTİ") cCnt++;
+      else if (t === "DURUM DEĞİŞTİ") sCnt++;
+      else if (t === "DURUM + İÇERİK") { cCnt++; sCnt++; }
+    }
+    if (typeof addedCnt === "number") aCnt = addedCnt;
+    if (typeof changedCnt === "number") cCnt = changedCnt;
+    if (typeof statusCnt === "number") sCnt = statusCnt;
+
+    var tabBtn = document.getElementById("tabNewItems");
+    if (tabBtn) {
+      tabBtn.textContent = "5. New Items (" + newItemsList.length + ")";
+      tabBtn.className = "tab-btn" + (activeTab === "newItems" ? " active" : "") + (newItemsList.length > 0 ? " has-new" : "");
+    }
+
+    setText("newCntAll", newItemsList.length);
+    setText("newCntAdded", aCnt);
+    setText("newCntChanged", cCnt);
+    setText("newCntStatus", sCnt);
+
+    var pAll = document.getElementById("pillNewAll");
+    var pAdd = document.getElementById("pillNewAdded");
+    var pChg = document.getElementById("pillNewChanged");
+    var pSts = document.getElementById("pillNewStatus");
+    if (pAll) pAll.className = "new-pill" + (newCategoryFilter === "ALL" ? " active" : "");
+    if (pAdd) pAdd.className = "new-pill pill-added" + (newCategoryFilter === "YENİ" ? " active" : "");
+    if (pChg) pChg.className = "new-pill pill-changed" + (newCategoryFilter === "CHANGED" ? " active" : "");
+    if (pSts) pSts.className = "new-pill pill-status" + (newCategoryFilter === "STATUS" ? " active" : "");
+  }
+
+  function renderNewItemsTable() {
+    var list = [];
+    for (var i = 0; i < newItemsList.length; i++) {
+      var r = newItemsList[i];
+      if (newCategoryFilter === "YENİ" && r.changeType !== "YENİ") continue;
+      if (newCategoryFilter === "CHANGED" && (r.changeType !== "İÇERİK DEĞİŞTİ" && r.changeType !== "DURUM + İÇERİK")) continue;
+      if (newCategoryFilter === "STATUS" && (r.changeType !== "DURUM DEĞİŞTİ" && r.changeType !== "DURUM + İÇERİK")) continue;
+      list.push(r);
+    }
+
+    if (newSortKey) sortArrayBy(list, newSortKey, newSortAsc);
+    newItemsFiltered = list;
+    updateNewItemsSummaryAndTab();
+    renderTableHeader("newItems", "newHead");
+
+    var tbody = document.getElementById("newBody");
+    if (!tbody) return;
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    var visCols = getVisibleCols("newItems");
+
+    if (newItemsFiltered.length === 0) {
+      var empTr = document.createElement("tr");
+      var empTd = document.createElement("td");
+      empTd.colSpan = Math.max(1, visCols.length);
+      empTd.style.color = "#94a3b8";
+      empTd.style.fontStyle = "italic";
+      empTd.textContent = hasShiftBaseline
+        ? "Önceki yüklemeye göre bu kategoride yeni veya değişen kayıt bulunamadı."
+        : "İlk dosya yüklendi. Aynı vardiyada yeni bir Excel/PDF dosyası açtığınızda yeni, değişen veya açılan/kapanan kayıtlar burada görünecek.";
+      empTr.appendChild(empTd);
+      tbody.appendChild(empTr);
+      return;
+    }
+
+    for (var j = 0; j < newItemsFiltered.length; j++) {
+      var rec = newItemsFiltered[j];
+      var tr = document.createElement("tr");
+      if (rec.changeType === "YENİ") tr.className = "row-new";
+      else if (rec.changeType === "İÇERİK DEĞİŞTİ" || rec.changeType === "DURUM + İÇERİK") tr.className = "row-changed";
+      else if (rec.changeType === "DURUM DEĞİŞTİ") tr.className = "row-status";
+
+      for (var c = 0; c < visCols.length; c++) {
+        var col = visCols[c];
+        var td = document.createElement("td");
+        td.setAttribute("data-col-id", col.id);
+        td.textContent = getNewItemsCellValue(rec, col.id);
+        if (col.id === "changeType") {
+          td.className = (rec.changeType === "YENİ") ? "tag-new" : ((rec.changeType.indexOf("DURUM") !== -1) ? "tag-status" : "tag-changed");
+        }
+        if (col.id === "status") td.className = (rec.status === "Open") ? "badge-open" : ((rec.status === "Closed") ? "badge-closed" : "");
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function getNewItemsCellValue(r, colId) {
+    if (colId === "changeType") return r.changeType || "";
+    if (colId === "changeDetail") return r.changeDetail || "";
+    if (colId === "ac") return r.ac;
+    if (colId === "wo") return r.wo;
+    if (colId === "status") return r.status;
+    if (colId === "ata") return r.ata;
+    if (colId === "lastAct") return r.lastActStr || "-";
+    if (colId === "description") return r.work_steps;
+    if (colId === "action") return r.actions;
+    return "";
+  }
+
+  function getRepKey(ac, chp) {
+    return (trimS(ac) || "UNKNOWN") + " | ATA " + (trimS(chp) || "--");
+  }
+
+  function computeRepetitiveItems() {
+    var tenDaysMs = 10 * 24 * 3600 * 1000;
+    var refMaxTs = 0;
+    for (var i = 0; i < allRecords.length; i++) {
+      var rTs = allRecords[i].lastTs || allRecords[i].ts || 0;
+      if (rTs > refMaxTs) refMaxTs = rTs;
+    }
+    var cutoff = (refMaxTs > 0) ? (refMaxTs - tenDaysMs) : 0;
+
+    var buckets = {};
+    for (var j = 0; j < allRecords.length; j++) {
+      var rec = allRecords[j];
+      var tVal = rec.lastTs || rec.ts || 0;
+      if (cutoff > 0 && tVal < cutoff) continue;
+
+      var acCode = trimS(rec.ac);
+      var chpCode = trimS(rec.chp || (rec.ata ? rec.ata.split("-")[0] : ""));
+      if (!acCode || !chpCode) continue;
+
+      var key = getRepKey(acCode, chpCode);
+      if (!buckets[key]) buckets[key] = { key: key, ac: acCode, chp: chpCode, records: [] };
+      buckets[key].records.push(rec);
+    }
+
+    var list = [];
+    for (var k in buckets) {
+      if (Object.prototype.hasOwnProperty.call(buckets, k) && buckets[k].records.length >= 2 && !ignoredRepKeyMap[k]) {
+        list.push({
+          key: buckets[k].key,
+          ac: buckets[k].ac,
+          chp: buckets[k].chp,
+          count: buckets[k].records.length,
+          records: buckets[k].records
+        });
+      }
+    }
+
+    list.sort(function(a, b) {
+      var cA = String(a.chp || "");
+      var cB = String(b.chp || "");
+      if (cA !== cB) return cA.localeCompare(cB);
+      var aA = String(a.ac || "");
+      var aB = String(b.ac || "");
+      if (aA !== aB) return aA.localeCompare(aB);
+      return b.count - a.count;
+    });
+
+    repetitiveGroups = list;
+    for (var sk in selectedRepKeyMap) {
+      if (Object.prototype.hasOwnProperty.call(selectedRepKeyMap, sk) && selectedRepKeyMap[sk]) {
+        var stillExists = false;
+        for (var x = 0; x < repetitiveGroups.length; x++) {
+          if (repetitiveGroups[x].key === sk) { stillExists = true; break; }
+        }
+        if (!stillExists) delete selectedRepKeyMap[sk];
+      }
+    }
+
+    renderRepetitiveHorizontalList();
+    renderRepetitiveTable();
+  }
+
+  function renderRepetitiveHorizontalList() {
+    var wrap = document.getElementById("repetitiveHorizBar");
+    if (!wrap) return;
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+
+    if (repetitiveGroups.length === 0) {
+      var emp = document.createElement("span");
+      emp.className = "rep-empty";
+      emp.textContent = "Son 10 günde aynı A/C + ATA Chapter tekrarlayan kayıt bulunamadı.";
+      wrap.appendChild(emp);
+      return;
+    }
+
+    for (var i = 0; i < repetitiveGroups.length; i++) {
+      (function(grp) {
+        var isChecked = !!selectedRepKeyMap[grp.key];
+        var lbl = document.createElement("label");
+        lbl.className = "rep-chip" + (isChecked ? " active" : "");
+
+        var chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = isChecked;
+        chk.onchange = function() {
+          if (chk.checked) selectedRepKeyMap[grp.key] = true;
+          else delete selectedRepKeyMap[grp.key];
+          renderRepetitiveHorizontalList();
+          renderRepetitiveTable();
+        };
+
+        var sp = document.createElement("span");
+        sp.textContent = "ATA " + grp.chp + " · " + grp.ac + " (" + grp.count + ")";
+
+        lbl.appendChild(chk);
+        lbl.appendChild(sp);
+        wrap.appendChild(lbl);
+      })(repetitiveGroups[i]);
+    }
+  }
+
+  function buildGroupedRepetitiveRows() {
+    var selKeys = getSelectedKeys(selectedRepKeyMap);
+    var activeGroups = [];
+    for (var i = 0; i < repetitiveGroups.length; i++) {
+      var g = repetitiveGroups[i];
+      if (selKeys.length > 0 && !selectedRepKeyMap[g.key]) continue;
+      activeGroups.push(g);
+    }
+
+    var chpMap = {};
+    var chpOrder = [];
+    for (var gi = 0; gi < activeGroups.length; gi++) {
+      var grp = activeGroups[gi];
+      var chpKey = grp.chp || "--";
+      if (!chpMap[chpKey]) {
+        chpMap[chpKey] = [];
+        chpOrder.push(chpKey);
+      }
+      for (var ri = 0; ri < grp.records.length; ri++) {
+        chpMap[chpKey].push({
+          rec: grp.records[ri],
+          groupKey: grp.key,
+          chp: chpKey,
+          ac: grp.ac
+        });
+      }
+    }
+
+    chpOrder.sort(function(a, b) {
+      return repSortAsc ? String(a).localeCompare(String(b)) : String(b).localeCompare(String(a));
+    });
+
+    var rowsOut = [];
+    for (var ci = 0; ci < chpOrder.length; ci++) {
+      var cCode = chpOrder[ci];
+      var items = chpMap[cCode];
+      items.sort(function(x, y) {
+        if (repSortKey && repSortKey !== "chp") {
+          var cmp = compareRecords(x.rec, y.rec, repSortKey, repSortAsc);
+          if (cmp !== 0) return cmp;
+        }
+        var acCmp = String(x.ac || "").localeCompare(String(y.ac || ""));
+        if (acCmp !== 0) return acCmp;
+        return (y.rec.lastTs || y.rec.ts || 0) - (x.rec.lastTs || x.rec.ts || 0);
+      });
+
+      rowsOut.push({
+        isGroupHeader: true,
+        chp: cCode,
+        groupLabel: "ATA CHAPTER " + cCode + " (" + items.length + " kayıt)"
+      });
+
+      for (var k = 0; k < items.length; k++) {
+        rowsOut.push({
+          isGroupHeader: false,
+          chp: cCode,
+          ac: items[k].ac,
+          groupKey: items[k].groupKey,
+          rec: items[k].rec
+        });
+      }
+    }
+
+    repetitiveDisplayRows = rowsOut;
+    var totalItems = 0;
+    for (var t = 0; t < rowsOut.length; t++) {
+      if (!rowsOut[t].isGroupHeader) totalItems++;
+    }
+    setText("tabRepetitive", "4. Repetitive Items (" + totalItems + ")");
+  }
+
+  function renderRepetitiveTable() {
+    buildGroupedRepetitiveRows();
+    renderTableHeader("repetitive", "repHead");
+
+    var tbody = document.getElementById("repBody");
+    if (!tbody) return;
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    var visCols = getVisibleCols("repetitive");
+
+    for (var i = 0; i < repetitiveDisplayRows.length; i++) {
+      var entry = repetitiveDisplayRows[i];
+      if (entry.isGroupHeader) {
+        var hdrTr = document.createElement("tr");
+        hdrTr.className = "ac-group-row";
+        var hdrTd = document.createElement("td");
+        hdrTd.colSpan = Math.max(1, visCols.length);
+        hdrTd.textContent = entry.groupLabel;
+        hdrTr.appendChild(hdrTd);
+        tbody.appendChild(hdrTr);
+        continue;
+      }
+
+      var r = entry.rec;
+      var tr = document.createElement("tr");
+      for (var c = 0; c < visCols.length; c++) {
+        var col = visCols[c];
+        var td = document.createElement("td");
+        td.setAttribute("data-col-id", col.id);
+        td.textContent = getRepetitiveCellValue(entry, col.id);
+        if (col.id === "status") td.className = (r.status === "Open") ? "badge-open" : ((r.status === "Closed") ? "badge-closed" : "");
+        if (col.id === "melRef" && r.melRef) td.className = "badge-mel";
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function ignoreSelectedRepetitive() {
+    var keys = getSelectedKeys(selectedRepKeyMap);
+    if (keys.length === 0) {
+      setStatus("Ignore etmek için önce yatay listeden en az bir kutucuk seçin.");
+      return;
+    }
+    for (var i = 0; i < keys.length; i++) {
+      ignoredRepKeyMap[keys[i]] = true;
+      delete selectedRepKeyMap[keys[i]];
+    }
+    saveColumnLayoutToDisk();
+    computeRepetitiveItems();
+    setStatus("Ignore edildi (" + keys.length + " grup): " + keys.join(", "));
+  }
+
+  function clearIgnoredRepetitive() {
+    ignoredRepKeyMap = {};
+    saveColumnLayoutToDisk();
+    computeRepetitiveItems();
+    setStatus("Tüm ignore edilmiş Repetitive gruplar geri yüklendi.");
+  }
+
+  function applyDetailFontSize() {
+    var ids = ["f_steps", "f_actions"];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el) el.style.fontSize = detailFontSize + "px";
+    }
+    setText("fontSizeBadge", detailFontSize + "px");
+  }
+
+  function changeDetailFontSize(delta) {
+    var next = detailFontSize + delta;
+    if (next < 9) next = 9;
+    if (next > 28) next = 28;
+    detailFontSize = next;
+    applyDetailFontSize();
+    saveColumnLayoutToDisk();
+    setStatus("Detay yazı boyutu: " + detailFontSize + "px");
+  }
+
+  function resetColumnsToDefault(viewKey) {
+    if (viewKey && DEFAULT_COLUMNS[viewKey]) {
+      viewColumns[viewKey] = cloneColumns({ k: DEFAULT_COLUMNS[viewKey] }).k;
+    } else {
+      viewColumns = cloneColumns(DEFAULT_COLUMNS);
+      detailPaneWidth = 420;
+      applySplitPaneWidths();
+    }
+    saveColumnLayoutToDisk();
+    refreshAllColumnHeadersAndBodies();
+    setStatus("Sütun düzeni ve genişlikleri varsayılana sıfırlandı.");
+  }
+
+  function formatMultiLineBlock(s) {
+    var t = String(s === null || s === undefined ? "" : s).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    t = trimS(t.replace(/^\.\s*\n+/, ""));
+    if (!t) return "";
+    if (t.indexOf("\n") === -1 && /\s+\/\s+/.test(t)) {
+      t = t.replace(/\s+\/\s+/g, "\n");
+    }
+    var lines = t.split("\n");
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var ln = trimS(lines[i]);
+      if (ln) out.push(ln);
+    }
+    return out.join("\n");
+  }
+
+  function setStatus(msg) {
+    setText("statusBar", msg);
+  }
+
+  function normalizeFilterValue(val) {
+    var t = trimS(val);
+    if (!t || t === "-") return BLANK_TOKEN;
+    return t;
+  }
+
+  function displayFilterValue(token) {
+    return (token === BLANK_TOKEN) ? BLANK_LABEL : token;
+  }
+
+  function getVisibleCols(viewKey) {
+    var cols = viewColumns[viewKey] || [];
+    var res = [];
+    for (var i = 0; i < cols.length; i++) {
+      if (cols[i].visible) res.push(cols[i]);
+    }
+    return res;
+  }
+
+  function applyTableTotalWidth(viewKey, headId) {
+    var thead = document.getElementById(headId);
+    if (!thead || !thead.parentNode) return;
+    var visCols = getVisibleCols(viewKey);
+    var total = 0;
+    for (var i = 0; i < visCols.length; i++) {
+      total += (visCols[i].width || 110);
+    }
+    thead.parentNode.style.width = Math.max(total, 120) + "px";
+  }
+
+  function computeAutoFitWidth(viewKey, colObj) {
+    var maxLineLen = String(colObj.label || "").length + 4;
+    var samples = [];
+
+    if (viewKey === "all") {
+      for (var i = 0; i < filteredRecords.length; i++) samples.push(getMainCellValue(filteredRecords[i], colObj.id));
+    } else if (viewKey === "mel") {
+      for (var m = 0; m < melFilteredRecords.length; m++) samples.push(getMelCellValue(melFilteredRecords[m], colObj.id));
+    } else if (viewKey === "newItems") {
+      for (var n = 0; n < newItemsFiltered.length; n++) samples.push(getNewItemsCellValue(newItemsFiltered[n], colObj.id));
+    } else if (viewKey === "repetitive") {
+      for (var p = 0; p < repetitiveDisplayRows.length; p++) {
+        if (!repetitiveDisplayRows[p].isGroupHeader) samples.push(getRepetitiveCellValue(repetitiveDisplayRows[p], colObj.id));
+      }
+    } else if (viewKey === "logbook") {
+      var gData = groupRecordsByAc();
+      var startNo = parseInt(getVal("startNoInp", "1"), 10) || 1;
+      var noCounter = startNo;
+      for (var g = 0; g < gData.order.length; g++) {
+        var list = gData.groups[gData.order[g]];
+        for (var k = 0; k < list.length; k++) samples.push(getLogbookCellValue(list[k], colObj.id, noCounter++));
+      }
+    }
+
+    for (var s = 0; s < samples.length; s++) {
+      var lines = String(samples[s] || "").split(/\r?\n/);
+      for (var ln = 0; ln < lines.length; ln++) {
+        var lineStr = trimS(lines[ln]);
+        if (lineStr.length > maxLineLen) maxLineLen = lineStr.length;
+        var words = lineStr.split(/\s+/);
+        for (var w = 0; w < words.length; w++) {
+          if (words[w].length > maxLineLen) maxLineLen = words[w].length;
+        }
+      }
+    }
+
+    var px = Math.round(maxLineLen * 7.2) + 26;
+    if (px < 55) px = 55;
+    if (px > 750) px = 750;
+    return px;
+  }
+
+  function autoFitColumn(viewKey, colIdx, headId) {
+    var colObj = viewColumns[viewKey] && viewColumns[viewKey][colIdx];
+    if (!colObj) return;
+    var fittedW = computeAutoFitWidth(viewKey, colObj);
+    colObj.width = fittedW;
+    saveColumnLayoutToDisk();
+    renderTableHeader(viewKey, headId);
+    setStatus("Sütun otomatik genişletildi: " + colObj.label + " (" + fittedW + "px)");
+  }
+
+  function renderColumnVisibilityMenu(viewKey, menuId) {
+    var menu = document.getElementById(menuId);
+    if (!menu) return;
+    while (menu.firstChild) menu.removeChild(menu.firstChild);
+
+    var actBar = document.createElement("div");
+    actBar.className = "ms-actions";
+    var btnReset = document.createElement("button");
+    btnReset.type = "button";
+    btnReset.className = "ms-mini-btn";
+    btnReset.textContent = "Varsayılan Sıra";
+    btnReset.onclick = function(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      resetColumnsToDefault(viewKey);
+    };
+    actBar.appendChild(btnReset);
+    menu.appendChild(actBar);
+
+    var cols = viewColumns[viewKey] || [];
+    for (var i = 0; i < cols.length; i++) {
+      (function(colObj) {
+        var lbl = document.createElement("label");
+        lbl.className = "ms-item";
+        lbl.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); };
+        var chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = !!colObj.visible;
+        chk.onchange = function() {
+          var visCount = 0;
+          for (var k = 0; k < cols.length; k++) if (cols[k].visible) visCount++;
+          if (!chk.checked && visCount <= 1) {
+            chk.checked = true;
+            setStatus("En az 1 sütun görünür kalmalıdır.");
+            return;
+          }
+          colObj.visible = chk.checked;
+          saveColumnLayoutToDisk();
+          refreshAllColumnHeadersAndBodies();
+        };
+        var sp = document.createElement("span");
+        sp.textContent = colObj.label;
+        lbl.appendChild(chk);
+        lbl.appendChild(sp);
+        menu.appendChild(lbl);
+      })(cols[i]);
+    }
+  }
+
+  function refreshAllColumnHeadersAndBodies() {
+    renderColumnVisibilityMenu("all", "allColsMenu");
+    renderColumnVisibilityMenu("logbook", "logColsMenu");
+    renderColumnVisibilityMenu("mel", "melColsMenu");
+    renderColumnVisibilityMenu("repetitive", "repColsMenu");
+    renderColumnVisibilityMenu("newItems", "newColsMenu");
+
+    renderTableHeader("all", "gridHead");
+    renderTableHeader("logbook", "logbookHead");
+    renderTableHeader("mel", "melHead");
+    renderTableHeader("repetitive", "repHead");
+    renderTableHeader("newItems", "newHead");
+
+    renderMainTable();
+    renderLogbookTable();
+    renderMelTable();
+    renderRepetitiveTable();
+    renderNewItemsTable();
+  }
+
+  function renderTableHeader(viewKey, headId) {
+    var thead = document.getElementById(headId);
+    if (!thead) return;
+    while (thead.firstChild) thead.removeChild(thead.firstChild);
+
+    var tr = document.createElement("tr");
+    var cols = viewColumns[viewKey] || [];
+
+    for (var i = 0; i < cols.length; i++) {
+      var col = cols[i];
+      if (!col.visible) continue;
+
+      (function(actualIdx, cObj) {
+        var th = document.createElement("th");
+        th.draggable = true;
+        th.style.width = (cObj.width || 110) + "px";
+        th.textContent = cObj.label;
+
+        if (cObj.sortKey) {
+          var sortSpan = document.createElement("span");
+          sortSpan.className = "sort-btn";
+          var isActive = (viewKey === "all" && mainSortKey === cObj.sortKey) ||
+                           (viewKey === "mel" && melSortKey === cObj.sortKey) ||
+                           (viewKey === "repetitive" && repSortKey === cObj.sortKey) ||
+                           (viewKey === "newItems" && newSortKey === cObj.sortKey);
+          var isAsc = (viewKey === "all") ? mainSortAsc : ((viewKey === "mel") ? melSortAsc : ((viewKey === "repetitive") ? repSortAsc : newSortAsc));
+          sortSpan.textContent = isActive ? (isAsc ? " ▲" : " ▼") : " ⇅";
+          sortSpan.title = "Sırala";
+          sortSpan.onclick = function(e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            if (viewKey === "all") toggleMainSort(cObj.sortKey);
+            else if (viewKey === "mel") toggleMelSort(cObj.sortKey);
+            else if (viewKey === "repetitive") toggleRepSort(cObj.sortKey);
+            else if (viewKey === "newItems") toggleNewSort(cObj.sortKey);
+          };
+          th.appendChild(sortSpan);
+        }
+
+        var resizer = document.createElement("div");
+        resizer.className = "col-resizer";
+        resizer.title = "Sürükleyerek genişlet, çift tıklayarak otomatik sığdır";
+        resizer.onmousedown = function(e) {
+          var ev = e || window.event;
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          th.draggable = false;
+          resizeState.active = true;
+          resizeState.viewKey = viewKey;
+          resizeState.colIdx = actualIdx;
+          resizeState.startX = ev ? ev.clientX : 0;
+          resizeState.startWidth = th.offsetWidth || (cObj.width || 110);
+          resizeState.thEl = th;
+          resizeState.tableEl = thead.parentNode;
+        };
+        resizer.ondblclick = function(e) {
+          var ev = e || window.event;
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          resizeState.active = false;
+          autoFitColumn(viewKey, actualIdx, headId);
+        };
+        th.appendChild(resizer);
+
+        th.ondragstart = function(e) {
+          if (resizeState.active) {
+            if (e && e.preventDefault) e.preventDefault();
+            return;
+          }
+          dragState.viewKey = viewKey;
+          dragState.fromIdx = actualIdx;
+          try {
+            if (e && e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(actualIdx));
+            }
+          } catch (err) {}
+        };
+
+        th.ondragover = function(e) {
+          if (dragState.viewKey !== viewKey) return;
+          if (e && e.preventDefault) e.preventDefault();
+          th.className = "drag-over";
+        };
+
+        th.ondragleave = function() { th.className = ""; };
+
+        th.ondrop = function(e) {
+          if (dragState.viewKey !== viewKey) return;
+          if (e && e.preventDefault) e.preventDefault();
+          th.className = "";
+          var fromI = dragState.fromIdx;
+          var toI = actualIdx;
+          dragState.viewKey = "";
+          dragState.fromIdx = -1;
+          if (fromI < 0 || fromI === toI) return;
+
+          var arr = viewColumns[viewKey];
+          var moved = arr.splice(fromI, 1)[0];
+          arr.splice(toI, 0, moved);
+          saveColumnLayoutToDisk();
+          refreshAllColumnHeadersAndBodies();
+          setStatus("Sütun taşındı ve kaydedildi: " + moved.label);
+        };
+
+        tr.appendChild(th);
+      })(i, col);
+    }
+
+    thead.appendChild(tr);
+    applyTableTotalWidth(viewKey, headId);
+  }
+
+  function startSplitResize(e) {
+    var ev = e || window.event;
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var det = document.getElementById("detailPane");
+    var res = document.getElementById("splitResizer");
+    splitDragState.active = true;
+    splitDragState.startX = ev ? ev.clientX : 0;
+    splitDragState.startDetailWidth = det ? (det.offsetWidth || detailPaneWidth) : detailPaneWidth;
+    if (res) res.className = "split-resizer dragging";
+  }
+
+  function handleGlobalMouseMove(e) {
+    var ev = e || window.event;
+    var curX = ev ? ev.clientX : 0;
+
+    if (splitDragState.active) {
+      var nextDetW = splitDragState.startDetailWidth - (curX - splitDragState.startX);
+      if (nextDetW < 240) nextDetW = 240;
+      if (nextDetW > 900) nextDetW = 900;
+      detailPaneWidth = nextDetW;
+      applySplitPaneWidths();
+      return;
+    }
+
+    if (!resizeState.active || !resizeState.thEl) return;
+    var newW = resizeState.startWidth + (curX - resizeState.startX);
+    if (newW < 45) newW = 45;
+    resizeState.thEl.style.width = newW + "px";
+
+    if (resizeState.tableEl && viewColumns[resizeState.viewKey]) {
+      var visCols = getVisibleCols(resizeState.viewKey);
+      var targetCol = viewColumns[resizeState.viewKey][resizeState.colIdx];
+      var totalW = 0;
+      for (var i = 0; i < visCols.length; i++) {
+        totalW += (visCols[i] === targetCol) ? newW : (visCols[i].width || 110);
+      }
+      resizeState.tableEl.style.width = Math.max(totalW, 120) + "px";
+    }
+  }
+
+  function handleGlobalMouseUp() {
+    if (splitDragState.active) {
+      splitDragState.active = false;
+      var res = document.getElementById("splitResizer");
+      if (res) res.className = "split-resizer";
+      saveColumnLayoutToDisk();
+      setStatus("Panel genişliği kaydedildi: Sağ detay paneli " + detailPaneWidth + "px");
+      return;
+    }
+
+    if (!resizeState.active) return;
+    var newW = resizeState.thEl ? resizeState.thEl.offsetWidth : resizeState.startWidth;
+    if (newW < 45) newW = 45;
+    if (viewColumns[resizeState.viewKey] && viewColumns[resizeState.viewKey][resizeState.colIdx]) {
+      viewColumns[resizeState.viewKey][resizeState.colIdx].width = newW;
+      saveColumnLayoutToDisk();
+      setStatus("Sütun genişliği kaydedildi: " + viewColumns[resizeState.viewKey][resizeState.colIdx].label + " (" + newW + "px)");
+    }
+    if (resizeState.thEl) resizeState.thEl.draggable = true;
+    resizeState.active = false;
+    resizeState.viewKey = "";
+    resizeState.colIdx = -1;
+    resizeState.thEl = null;
+    resizeState.tableEl = null;
+  }
+
+  function getMainCellValue(r, colId) {
+    if (colId === "changeFlag") return r.changeType || "-";
+    if (colId === "wo") return r.wo;
+    if (colId === "status") return r.status;
+    if (colId === "ac") return r.ac;
+    if (colId === "ata") return r.ata;
+    if (colId === "date") return r.date + (r.time ? (" " + r.time) : "");
+    if (colId === "lastAct") return r.lastActStr || "-";
+    if (colId === "melRef") return r.melRef || "-";
+    if (colId === "work_steps") return r.work_steps;
+    if (colId === "actions") return r.actions;
+    if (colId === "station") return r.station;
+    return "";
+  }
+
+  function getLogbookCellValue(r, colId, noVal) {
+    if (colId === "no") return String(noVal);
+    if (colId === "chp") return r.chp;
+    if (colId === "date") return r.numDate;
+    if (colId === "description") return r.work_steps;
+    if (colId === "action") return r.actions;
+    if (colId === "remarks") return r.wo + (r.status ? ("\n(" + r.status + ")") : "");
+    return "";
+  }
+
+  function getMelCellValue(r, colId) {
+    if (colId === "ac") return r.ac;
+    if (colId === "wo") return r.wo;
+    if (colId === "status") return r.status;
+    if (colId === "ata") return r.ata;
+    if (colId === "melRef") return r.melRef || "-";
+    if (colId === "melCat") return r.melCat || "-";
+    if (colId === "date") return r.numDate;
+    if (colId === "description") return r.work_steps;
+    if (colId === "action") return r.actions;
+    return "";
+  }
+
+  function getRepetitiveCellValue(entry, colId) {
+    var r = entry.rec;
+    if (colId === "chp") return entry.chp;
+    if (colId === "ac") return r.ac;
+    if (colId === "wo") return r.wo;
+    if (colId === "status") return r.status;
+    if (colId === "ata") return r.ata;
+    if (colId === "date") return r.numDate;
+    if (colId === "melRef") return r.melRef || "-";
+    if (colId === "description") return r.work_steps;
+    if (colId === "action") return r.actions;
+    return "";
+  }
+
+  function toggleMultiMenu(menuId, evt) {
+    if (evt && evt.stopPropagation) evt.stopPropagation();
+    var allMenus = [
+      "acMenu", "stationMenu", "ataMenu",
+      "melRefMenu", "melCatMenu",
+      "allColsMenu", "logColsMenu", "melColsMenu", "repColsMenu", "newColsMenu"
+    ];
+    for (var i = 0; i < allMenus.length; i++) {
+      var m = document.getElementById(allMenus[i]);
+      if (!m) continue;
+      if (allMenus[i] === menuId) {
+        m.className = (m.className.indexOf("open") !== -1) ? "ms-menu" : "ms-menu open";
+      } else {
+        m.className = "ms-menu";
+      }
+    }
+  }
+
+  function closeAllMultiMenus() {
+    var allMenus = [
+      "acMenu", "stationMenu", "ataMenu",
+      "melRefMenu", "melCatMenu",
+      "allColsMenu", "logColsMenu", "melColsMenu", "repColsMenu", "newColsMenu"
+    ];
+    for (var i = 0; i < allMenus.length; i++) {
+      var m = document.getElementById(allMenus[i]);
+      if (m) m.className = "ms-menu";
+    }
+  }
+
+  function getSelectedKeys(mapObj) {
+    var arr = [];
+    for (var k in mapObj) {
+      if (Object.prototype.hasOwnProperty.call(mapObj, k) && mapObj[k]) arr.push(k);
+    }
+    return arr;
+  }
+
+  function formatSelectedLabelsForButton(keys) {
+    var out = [];
+    for (var i = 0; i < keys.length; i++) out.push(displayFilterValue(keys[i]));
+    return out;
+  }
+
+  function updateMultiButtonLabel(btnId, defaultLabel, mapObj) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    var keys = getSelectedKeys(mapObj);
+    if (keys.length === 0) {
+      btn.textContent = defaultLabel + " ▾";
+      btn.className = "ms-btn";
+    } else if (keys.length <= 2) {
+      btn.textContent = defaultLabel + ": " + formatSelectedLabelsForButton(keys).join(", ") + " ▾";
+      btn.className = "ms-btn active-filter";
+    } else {
+      btn.textContent = defaultLabel + " (" + keys.length + ") ▾";
+      btn.className = "ms-btn active-filter";
+    }
+  }
+
+  function renderMultiCheckboxList(menuId, items, mapObj, defaultLabel, btnId, onChangeCallback) {
+    var menu = document.getElementById(menuId);
+    if (!menu) return;
+    while (menu.firstChild) menu.removeChild(menu.firstChild);
+
+    var fullItems = [BLANK_TOKEN].concat(items);
+
+    var actBar = document.createElement("div");
+    actBar.className = "ms-actions";
+
+    var btnAll = document.createElement("button");
+    btnAll.type = "button";
+    btnAll.className = "ms-mini-btn";
+    btnAll.textContent = "Tümü";
+    btnAll.onclick = function(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      for (var i = 0; i < fullItems.length; i++) mapObj[fullItems[i]] = true;
+      syncMultiCheckboxStates(menuId, mapObj);
+      updateMultiButtonLabel(btnId, defaultLabel, mapObj);
+      if (onChangeCallback) onChangeCallback();
+    };
+
+    var btnClr = document.createElement("button");
+    btnClr.type = "button";
+    btnClr.className = "ms-mini-btn";
+    btnClr.textContent = "Temizle";
+    btnClr.onclick = function(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      for (var k in mapObj) {
+        if (Object.prototype.hasOwnProperty.call(mapObj, k)) delete mapObj[k];
+      }
+      syncMultiCheckboxStates(menuId, mapObj);
+      updateMultiButtonLabel(btnId, defaultLabel, mapObj);
+      if (onChangeCallback) onChangeCallback();
+    };
+
+    actBar.appendChild(btnAll);
+    actBar.appendChild(btnClr);
+    menu.appendChild(actBar);
+
+    for (var i = 0; i < fullItems.length; i++) {
+      (function(tokenStr) {
+        var lbl = document.createElement("label");
+        lbl.className = "ms-item" + (tokenStr === BLANK_TOKEN ? " ms-blank-lbl" : "");
+        lbl.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); };
+
+        var chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.setAttribute("data-token", tokenStr);
+        chk.checked = !!mapObj[tokenStr];
+        chk.onchange = function() {
+          if (chk.checked) mapObj[tokenStr] = true;
+          else delete mapObj[tokenStr];
+          updateMultiButtonLabel(btnId, defaultLabel, mapObj);
+          if (onChangeCallback) onChangeCallback();
+        };
+
+        var sp = document.createElement("span");
+        sp.textContent = displayFilterValue(tokenStr);
+
+        lbl.appendChild(chk);
+        lbl.appendChild(sp);
+        menu.appendChild(lbl);
+      })(fullItems[i]);
+    }
+
+    updateMultiButtonLabel(btnId, defaultLabel, mapObj);
+  }
+
+  function syncMultiCheckboxStates(menuId, mapObj) {
+    var menu = document.getElementById(menuId);
+    if (!menu) return;
+    var inputs = menu.getElementsByTagName("input");
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].type === "checkbox") {
+        var tok = inputs[i].getAttribute("data-token");
+        if (tok) inputs[i].checked = !!mapObj[tok];
+      }
+    }
+  }
+
+  function parseDateTimeMs(dateStr, timeStr) {
+    var dParts = trimS(dateStr).split(".");
+    if (dParts.length < 3) return 0;
+    var day = parseInt(dParts[0], 10);
+    var monKey = dParts[1].toLowerCase().substring(0, 3);
+    var mon = Object.prototype.hasOwnProperty.call(MONTHS, monKey) ? MONTHS[monKey] : (parseInt(dParts[1], 10) - 1);
+    var yr = parseInt(dParts[2], 10);
+    if (yr < 100) yr += 2000;
+
+    var hr = 0, mn = 0;
+    var tParts = trimS(timeStr).split(":");
+    if (tParts.length >= 2) {
+      hr = parseInt(tParts[0], 10) || 0;
+      mn = parseInt(tParts[1], 10) || 0;
+    }
+    var dt = new Date(yr, mon, day, hr, mn, 0, 0);
+    return isNaN(dt.getTime()) ? 0 : dt.getTime();
+  }
+
+  function toNumericDate(dateStr) {
+    var dParts = trimS(dateStr).split(".");
+    if (dParts.length < 3) return dateStr;
+    var dd = ("0" + parseInt(dParts[0], 10)).slice(-2);
+    var monKey = dParts[1].toLowerCase().substring(0, 3);
+    var mmNum = Object.prototype.hasOwnProperty.call(MONTHS, monKey) ? (MONTHS[monKey] + 1) : parseInt(dParts[1], 10);
+    var mm = ("0" + mmNum).slice(-2);
+    var yyyy = dParts[2].length === 2 ? ("20" + dParts[2]) : dParts[2];
+    return dd + "." + mm + "." + yyyy;
+  }
+
+  function extractMelCode(text) {
+    var m = String(text || "").match(/\b(?:MEL|CDL|DIL|HIL)[\s:\.-]*([0-9]{2}(?:-[0-9]{2}(?:-[0-9]{2}(?:-[0-9]{2})?)?))(?:[A-Z0-9-]+)?\b/i);
+    return (m && m[1]) ? trimS(m[1]) : "";
+  }
+
+  function extractMelCat(text) {
+    var m = String(text || "").match(/CAT[\s:"“”']*([A-D]|NEF)\b/i);
+    return m ? m[1].toUpperCase() : "";
+  }
+
+  function detectMel(r) {
+    return /\b(MEL|HIL|DIL|CDL|XFERED|DEFERRED|DEFER)\b/i.test(r.work_steps + " " + r.actions);
+  }
+
+  function compareRecords(a, b, key, asc) {
+    if (!key) return 0;
+    var cmp = 0;
+    if (key === "ts" || key === "lastTs") {
+      cmp = (a[key] || 0) - (b[key] || 0);
+    } else if (key === "wo") {
+      var na = parseInt(a.wo, 10);
+      var nb = parseInt(b.wo, 10);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) cmp = na - nb;
+      else cmp = String(a.wo || "").localeCompare(String(b.wo || ""));
+    } else {
+      var sa = String(a[key] || "").toLowerCase();
+      var sb = String(b[key] || "").toLowerCase();
+      if (sa < sb) cmp = -1;
+      else if (sa > sb) cmp = 1;
+    }
+    if (cmp === 0) {
+      var acA = String(a.ac || "").toLowerCase();
+      var acB = String(b.ac || "").toLowerCase();
+      if (acA < acB) cmp = -1;
+      else if (acA > acB) cmp = 1;
+    }
+    return asc ? cmp : -cmp;
+  }
+
+  function sortArrayBy(arr, key, asc) {
+    if (!key) return;
+    arr.sort(function(a, b) { return compareRecords(a, b, key, asc); });
+  }
+
+  function toggleMainSort(key) {
+    mainSortAsc = (mainSortKey === key) ? !mainSortAsc : true;
+    mainSortKey = key;
+    sortArrayBy(filteredRecords, mainSortKey, mainSortAsc);
+    if (filteredRecords.length > 0) selectRow(0);
+    renderTableHeader("all", "gridHead");
+    renderMainTable();
+    setStatus("1. Tablo sıralandı: " + key.toUpperCase() + " (" + (mainSortAsc ? "A-Z" : "Z-A") + ")");
+  }
+
+  function toggleMelSort(key) {
+    melSortAsc = (melSortKey === key) ? !melSortAsc : true;
+    melSortKey = key;
+    sortArrayBy(melFilteredRecords, melSortKey, melSortAsc);
+    renderTableHeader("mel", "melHead");
+    renderMelTable();
+    setStatus("MEL Listesi sıralandı: " + key.toUpperCase() + " (" + (melSortAsc ? "A-Z" : "Z-A") + ")");
+  }
+
+  function toggleRepSort(key) {
+    repSortAsc = (repSortKey === key) ? !repSortAsc : true;
+    repSortKey = key;
+    renderRepetitiveTable();
+    setStatus("Repetitive Items sıralandı: " + key.toUpperCase() + " (" + (repSortAsc ? "A-Z" : "Z-A") + ")");
+  }
+
+  function toggleNewSort(key) {
+    newSortAsc = (newSortKey === key) ? !newSortAsc : true;
+    newSortKey = key;
+    renderNewItemsTable();
+    setStatus("New Items sıralandı: " + key.toUpperCase() + " (" + (newSortAsc ? "A-Z" : "Z-A") + ")");
+  }
+
+  function switchTab(tabName) {
+    activeTab = tabName;
+    var map = [
+      { id: "tabAll", view: "viewAll", key: "all", cls: "main" },
+      { id: "tabLogbook", view: "viewLogbook", key: "logbook", cls: "pane-full" },
+      { id: "tabMel", view: "viewMel", key: "mel", cls: "pane-full" },
+      { id: "tabRepetitive", view: "viewRepetitive", key: "repetitive", cls: "pane-full" },
+      { id: "tabNewItems", view: "viewNewItems", key: "newItems", cls: "pane-full" }
+    ];
+    for (var i = 0; i < map.length; i++) {
+      var btn = document.getElementById(map[i].id);
+      var pane = document.getElementById(map[i].view);
+      var isAct = (map[i].key === tabName);
+      if (btn) {
+        var extra = (map[i].key === "newItems" && newItemsList.length > 0) ? " has-new" : "";
+        btn.className = "tab-btn" + (isAct ? " active" : "") + extra;
+      }
+      if (pane) pane.className = isAct ? map[i].cls : "hidden";
+    }
+  }
+
+  function triggerFilePick() {
+    var inp = document.getElementById("filePicker");
+    if (!inp) return;
+    inp.value = "";
+    inp.click();
+  }
+
+  function handleFileSelected(evt) {
+    var inp = evt && evt.target ? evt.target : document.getElementById("filePicker");
+    var file = inp && inp.files && inp.files[0];
+    if (!file) return;
+    var lower = file.name.toLowerCase();
+    if (lower.slice(-4) === ".pdf") loadPdfFile(file);
+    else loadExcelFile(file);
+  }
+
+  function finalizeLoadedRecords(parsed, sourceLabel) {
+    allRecords = parsed;
+    evaluateShiftDiff(allRecords);
+    selectedAcMap = {};
+    selectedStationMap = {};
+    selectedAtaMap = {};
+    selectedMelRefMap = {};
+    selectedMelCatMap = {};
+    selectedRepKeyMap = {};
+    populateFilters();
+    computeRepetitiveItems();
+    renderNewItemsTable();
+    applyFilter();
+
+    if (newItemsList.length > 0) {
+      setStatus("Yüklendi: " + allRecords.length + " kayıt | Vardiya farkı: " + newItemsList.length + " yeni/değişen kayıt bulundu (5. New Items sekmesine bakın).");
+    } else {
+      setStatus("Yüklendi: " + allRecords.length + " iş emri (" + sourceLabel + ")");
+    }
+  }
+
+  function loadExcelFile(file) {
+    if (!window.XLSX) {
+      setStatus("SheetJS (XLSX) kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.");
+      return;
+    }
+    setStatus("Excel okunuyor: " + file.name + "...");
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        var data = new Uint8Array(e.target.result);
+        var wb = XLSX.read(data, { type: "array" });
+        var firstSheetName = wb.SheetNames[0];
+        var ws = wb.Sheets[firstSheetName];
+        var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+
+        var parsed = [];
+        maxIssueTimestamp = 0;
+        maxActivityTimestamp = 0;
+
+        for (var r = 3; r < rows.length; r++) {
+          var row = rows[r] || [];
+          var woVal = trimS(row[0]);
+          var infoVal = trimS(row[1]);
+          var stepVal = formatMultiLineBlock(row[2]);
+          var actVal = formatMultiLineBlock(row[3]);
+
+          if (!woVal && !infoVal && !stepVal && !actVal) continue;
+
+          var woParts = woVal.replace(/\r\n/g, "\n").split("\n");
+          var woNum = trimS(woParts[0] || "");
+          var statusTxt = trimS((woParts[1] || "").replace(/[()]/g, ""));
+
+          var ac = "", ata = "", station = "", date = "", time = "", sign = "";
+          var infoLines = infoVal.replace(/\r\n/g, "\n").split("\n");
+          for (var i = 0; i < infoLines.length; i++) {
+            var ln = trimS(infoLines[i]);
+            if (ln.indexOf("AC:") === 0) ac = trimS(ln.substring(3));
+            else if (ln.indexOf("ATA:") === 0) ata = trimS(ln.substring(4));
+            else if (ln.indexOf("Issue Station:") === 0) station = trimS(ln.substring(14));
+            else if (ln.indexOf("Date:") === 0) date = trimS(ln.substring(5));
+            else if (ln.indexOf("Time:") === 0) time = trimS(ln.substring(5));
+            else if (ln.indexOf("Sign:") === 0) sign = trimS(ln.substring(5));
+          }
+
+          var ts = parseDateTimeMs(date, time);
+          if (ts > maxIssueTimestamp) maxIssueTimestamp = ts;
+          if (ts > maxActivityTimestamp) maxActivityTimestamp = ts;
+
+          var rec = {
+            wo: woNum,
+            status: statusTxt,
+            ac: ac,
+            ata: ata,
+            chp: ata.split("-")[0] || "",
+            station: station,
+            date: date,
+            numDate: toNumericDate(date),
+            time: time,
+            ts: ts,
+            lastTs: ts,
+            lastActStr: date + (time ? (" " + time) : "") + (sign ? (" (" + sign + ")") : ""),
+            sign: sign,
+            work_steps: stepVal,
+            actions: actVal
+          };
+          rec.isMel = detectMel(rec);
+          rec.melRef = extractMelCode(stepVal + " " + actVal);
+          rec.melCat = extractMelCat(stepVal + " " + actVal);
+          parsed.push(rec);
+        }
+
+        finalizeLoadedRecords(parsed, "Excel: " + file.name);
+      } catch (err) {
+        setStatus("Excel okuma hatası: " + (err && err.message ? err.message : err));
+      }
+    };
+    reader.onerror = function() {
+      setStatus("Dosya okunurken hata oluştu.");
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function dedupPdfLine(s) {
+    s = trimS(s);
+    if (s.length >= 6 && (s.length % 2 === 0)) {
+      var h = s.length / 2;
+      if (s.substring(0, h) === s.substring(h)) return trimS(s.substring(0, h));
+    }
+    var m = s.match(/^(.{3,}?)\s+\1$/);
+    if (m) return trimS(m[1]);
+    return s;
+  }
+
+  function isPdfNoiseLine(s) {
+    if (!s) return true;
+    if (s.indexOf("Workorder Text Overview ") === 0) return true;
+    if (/^\d{2}\.[A-Za-z]{3}\.\d{4}\s+Page\s+\d+\s*\/\s*\d+$/.test(s)) return true;
+    if (s === "produced by www.swiss-as.comAMOS" || s === "WO Info Work Steps Actions") return true;
+    if (s.indexOf("Current filter settings:") === 0) return true;
+    if (s.indexOf("Aircraft:") === 0 || s.indexOf("ATA Chapters:") === 0) return true;
+    if (s.indexOf("Issue/Closing/Action/") === 0 || s === "Last 1 Days") return true;
+    if (s.indexOf("State: open or closed") === 0 || s.indexOf("Type: include") === 0) return true;
+    if (s.indexOf("Classification:") === 0) return true;
+    if (/^(\d{2}-\d{2}-\d{2}|XX)(,(\d{2}-\d{2}-\d{2}|XX|\d{2}-\d{2}-\d\s+\d))+$/.test(s)) return true;
+    return false;
+  }
+
+  function parseAmosPdfText(rawText) {
+    var normalized = String(rawText || "")
+      .replace(/\u0007/g, "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n");
+
+    var rawLines = normalized.split("\n");
+    var cleaned = [];
+    var i, s;
+
+    for (i = 0; i < rawLines.length; i++) {
+      s = dedupPdfLine(rawLines[i].replace(/\t+/g, " "));
+      if (isPdfNoiseLine(s)) continue;
+      if (cleaned.length > 0 && cleaned[cleaned.length - 1] === s) continue;
+      cleaned.push(s);
+    }
+
+    var woBlocks = [];
+    var curWo = null;
+    for (i = 0; i < cleaned.length; i++) {
+      var ln = cleaned[i];
+      var mWoSameLine = ln.match(/^(\d{6,8})\s+\((Open|Closed)\)$/i);
+      if (mWoSameLine) {
+        if (curWo) woBlocks.push(curWo);
+        curWo = {
+          wo: mWoSameLine[1],
+          status: mWoSameLine[2].charAt(0).toUpperCase() + mWoSameLine[2].slice(1).toLowerCase(),
+          lines: []
+        };
+      } else if (/^\d{6,8}$/.test(ln) && (i + 1 < cleaned.length) && /^\((Open|Closed)\)$/i.test(cleaned[i + 1])) {
+        if (curWo) woBlocks.push(curWo);
+        var stRaw = cleaned[i + 1].replace(/[()]/g, "");
+        curWo = {
+          wo: ln,
+          status: stRaw.charAt(0).toUpperCase() + stRaw.slice(1).toLowerCase(),
+          lines: []
+        };
+        i += 1;
+      } else if (curWo) {
+        curWo.lines.push(ln);
+      }
+    }
+    if (curWo) woBlocks.push(curWo);
+
+    var parsed = [];
+    maxIssueTimestamp = 0;
+    maxActivityTimestamp = 0;
+
+    for (var w = 0; w < woBlocks.length; w++) {
+      var wb = woBlocks[w];
+      var ac = "", ata = "", station = "", date = "", time = "", sign = "";
+      var bodyLines = [];
+
+      for (var b = 0; b < wb.lines.length; b++) {
+        var bl = wb.lines[b];
+        if (bl.indexOf("AC:") === 0) ac = trimS(bl.substring(3));
+        else if (bl.indexOf("ATA:") === 0) ata = trimS(bl.substring(4));
+        else if (bl.indexOf("Issue Station:") === 0) station = trimS(bl.substring(14));
+        else if (bl.indexOf("Date:") === 0) date = trimS(bl.substring(5));
+        else if (bl.indexOf("Time:") === 0) time = trimS(bl.substring(5));
+        else if (bl.indexOf("Sign:") === 0) sign = trimS(bl.substring(5));
+        else bodyLines.push(bl);
+      }
+
+      var joinedBody = bodyLines.join("\n");
+      var markerRegex = /(?:^|\n)(?:(\d+)\s+)?(added|performed)\s+by\s+([A-Z0-9]{4,12})\s+on\s+(\d{2}\.[A-Za-z]{3}\.\d{4})\s+(\d{2}:\d{2})/g;
+      var matches = [];
+      var m;
+      while ((m = markerRegex.exec(joinedBody)) !== null) {
+        matches.push({
+          index: m.index,
+          endIndex: markerRegex.lastIndex,
+          stepNum: m[1] || "",
+          verb: m[2].toLowerCase(),
+          sign: m[3],
+          date: m[4],
+          time: m[5]
+        });
+      }
+
+      var issueTs = parseDateTimeMs(date, time);
+      var latestTs = issueTs;
+      var latestLabel = date + (time ? (" " + time) : "") + (sign ? (" (" + sign + ")") : "");
+
+      var stepsList = [];
+      var actsList = [];
+
+      for (var k = 0; k < matches.length; k++) {
+        var curM = matches[k];
+        var nextStart = (k + 1 < matches.length) ? matches[k + 1].index : joinedBody.length;
+        var afterText = trimS(joinedBody.substring(curM.endIndex, nextStart));
+
+        var prevStart = (k === 0) ? 0 : matches[k - 1].endIndex;
+        var beforeText = trimS(joinedBody.substring(prevStart, curM.index));
+        if (k === 0) beforeText = trimS(beforeText.replace(/^\d+\s+/, ""));
+        else beforeText = trimS(beforeText.replace(/(?:^|\n)\d+(?:\.\d+)?\s*$/, ""));
+
+        var combinedTxt = trimS((beforeText ? (beforeText + " ") : "") + afterText).replace(/\s+/g, " ");
+        var mTs = parseDateTimeMs(curM.date, curM.time);
+        if (mTs >= latestTs) {
+          latestTs = mTs;
+          latestLabel = curM.date + " " + curM.time + " (" + curM.sign + ")";
+        }
+
+        if (curM.verb === "performed") {
+          actsList.push({ sign: curM.sign, date: curM.date, time: curM.time, ts: mTs, text: combinedTxt });
+        } else {
+          var sNumMatch = beforeText.match(/^(\d+)\b/) || (curM.stepNum ? [null, curM.stepNum] : [null, String(stepsList.length + 1)]);
+          stepsList.push({
+            num: parseInt(sNumMatch[1], 10) || (stepsList.length + 1),
+            date: curM.date,
+            time: curM.time,
+            sign: curM.sign,
+            text: combinedTxt
+          });
+        }
+      }
+
+      stepsList.sort(function(a, b) { return a.num - b.num; });
+
+      var stepTexts = [];
+      for (var si = 0; si < stepsList.length; si++) {
+        if (stepsList[si].text) {
+          var sPrefix = stepsList.length > 1 ? ("[" + stepsList[si].date + " " + stepsList[si].time + " " + stepsList[si].sign + "] ") : "";
+          stepTexts.push(sPrefix + stepsList[si].text);
+        }
+      }
+
+      var actTexts = [];
+      for (var ai = 0; ai < actsList.length; ai++) {
+        if (actsList[ai].text) {
+          var aPrefix = actsList.length > 1 ? ("[" + actsList[ai].date + " " + actsList[ai].time + " " + actsList[ai].sign + "] ") : "";
+          actTexts.push(aPrefix + actsList[ai].text);
+        }
+      }
+
+      var finalStepStr = stepTexts.join("\n");
+      var finalActStr = actTexts.join("\n");
+
+      if (issueTs > maxIssueTimestamp) maxIssueTimestamp = issueTs;
+      if (latestTs > maxActivityTimestamp) maxActivityTimestamp = latestTs;
+
+      var rec = {
+        wo: wb.wo,
+        status: wb.status,
+        ac: ac,
+        ata: ata,
+        chp: ata.split("-")[0] || "",
+        station: station,
+        date: date,
+        numDate: toNumericDate(date),
+        time: time,
+        ts: issueTs,
+        lastTs: latestTs,
+        lastActStr: latestLabel,
+        sign: sign,
+        work_steps: finalStepStr,
+        actions: finalActStr
+      };
+      rec.isMel = detectMel(rec);
+      rec.melRef = extractMelCode(finalStepStr + " " + finalActStr);
+      rec.melCat = extractMelCat(finalStepStr + " " + finalActStr);
+      parsed.push(rec);
+    }
+
+    return parsed;
+  }
+
+  function loadPdfFile(file) {
+    if (!window.pdfjsLib) {
+      setStatus("PDF.js kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.");
+      return;
+    }
+    setStatus("PDF okunuyor (PDF.js): " + file.name + "...");
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var typedArray = new Uint8Array(e.target.result);
+      pdfjsLib.getDocument({ data: typedArray }).promise.then(function(pdfDoc) {
+        var pagePromises = [];
+        for (var p = 1; p <= pdfDoc.numPages; p++) {
+          pagePromises.push(
+            pdfDoc.getPage(p).then(function(page) {
+              return page.getTextContent().then(function(tc) {
+                var lines = [];
+                var curLine = "";
+                var lastY = null;
+                for (var i = 0; i < tc.items.length; i++) {
+                  var item = tc.items[i];
+                  var y = item.transform ? Math.round(item.transform[5]) : null;
+                  if (lastY !== null && y !== null && Math.abs(y - lastY) > 3) {
+                    lines.push(curLine);
+                    curLine = item.str || "";
+                  } else {
+                    curLine += (curLine && item.str && !/\s$/.test(curLine) && !/^\s/.test(item.str) ? " " : "") + (item.str || "");
+                  }
+                  if (y !== null) lastY = y;
+                }
+                if (curLine) lines.push(curLine);
+                return lines.join("\n");
+              });
+            })
+          );
+        }
+        return Promise.all(pagePromises);
+      }).then(function(pagesText) {
+        var parsed = parseAmosPdfText(pagesText.join("\n"));
+        if (parsed.length === 0) {
+          setStatus("PDF okundu ancak AMOS iş emri kaydı bulunamadı.");
+          return;
+        }
+        finalizeLoadedRecords(parsed, "PDF: " + file.name);
+      }).catch(function(err) {
+        setStatus("PDF okuma hatası: " + (err && err.message ? err.message : err));
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function populateFilters() {
+    var acMap = {}, stMap = {}, ataMap = {};
+    for (var i = 0; i < allRecords.length; i++) {
+      var acTok = normalizeFilterValue(allRecords[i].ac);
+      var stTok = normalizeFilterValue(allRecords[i].station);
+      var ataTok = normalizeFilterValue(allRecords[i].ata);
+      if (acTok !== BLANK_TOKEN) acMap[acTok] = 1;
+      if (stTok !== BLANK_TOKEN) stMap[stTok] = 1;
+      if (ataTok !== BLANK_TOKEN) ataMap[ataTok] = 1;
+    }
+
+    var acKeys = []; for (var kAc in acMap) acKeys.push(kAc); acKeys.sort();
+    renderMultiCheckboxList("acMenu", acKeys, selectedAcMap, "A/C", "acMultiBtn", applyFilter);
+
+    var stKeys = []; for (var kSt in stMap) stKeys.push(kSt); stKeys.sort();
+    renderMultiCheckboxList("stationMenu", stKeys, selectedStationMap, "İstasyon", "stationMultiBtn", applyFilter);
+
+    var ataKeys = []; for (var kAta in ataMap) ataKeys.push(kAta); ataKeys.sort();
+    renderMultiCheckboxList("ataMenu", ataKeys, selectedAtaMap, "ATA", "ataMultiBtn", applyFilter);
+  }
+
+  function populateMelSubFilters() {
+    var refMap = {}, catMap = {};
+    for (var i = 0; i < melRecords.length; i++) {
+      var rTok = normalizeFilterValue(melRecords[i].melRef);
+      var cTok = normalizeFilterValue(melRecords[i].melCat);
+      if (rTok !== BLANK_TOKEN) refMap[rTok] = 1;
+      if (cTok !== BLANK_TOKEN) catMap[cTok] = 1;
+    }
+
+    var rKeys = []; for (var kr in refMap) rKeys.push(kr); rKeys.sort();
+    for (var rk in selectedMelRefMap) {
+      if (Object.prototype.hasOwnProperty.call(selectedMelRefMap, rk) && selectedMelRefMap[rk] && rk !== BLANK_TOKEN && !refMap[rk]) {
+        delete selectedMelRefMap[rk];
+      }
+    }
+    renderMultiCheckboxList("melRefMenu", rKeys, selectedMelRefMap, "MEL Ref", "melRefMultiBtn", applyMelSubFilter);
+
+    var cKeys = []; for (var kc in catMap) cKeys.push(kc); cKeys.sort();
+    for (var ck in selectedMelCatMap) {
+      if (Object.prototype.hasOwnProperty.call(selectedMelCatMap, ck) && selectedMelCatMap[ck] && ck !== BLANK_TOKEN && !catMap[ck]) {
+        delete selectedMelCatMap[ck];
+      }
+    }
+    renderMultiCheckboxList("melCatMenu", cKeys, selectedMelCatMap, "Cat", "melCatMultiBtn", applyMelSubFilter);
+  }
+
+  function applyFilter() {
+    var q = trimS(getVal("searchBox", "")).toLowerCase();
+    var selAcs = getSelectedKeys(selectedAcMap);
+    var selStations = getSelectedKeys(selectedStationMap);
+    var selAtas = getSelectedKeys(selectedAtaMap);
+    var statusVal = getVal("statusFilter", "");
+    var hoursVal = parseInt(getVal("timeFilter", "0"), 10) || 0;
+    var refMode = getVal("refTimeMode", "file");
+    var timeBasis = getVal("timeBasisMode", "activity");
+    var melChk = document.getElementById("onlyMelChk");
+    var onlyMel = melChk ? melChk.checked : false;
+
+    var maxTs = (timeBasis === "activity") ? maxActivityTimestamp : maxIssueTimestamp;
+    var baseTs = (refMode === "now") ? (new Date().getTime()) : maxTs;
+    var cutoffTs = (hoursVal > 0 && baseTs > 0) ? (baseTs - (hoursVal * 3600 * 1000)) : 0;
+
+    filteredRecords = [];
+    melRecords = [];
+
+    for (var i = 0; i < allRecords.length; i++) {
+      var r = allRecords[i];
+      if (selAcs.length > 0 && !selectedAcMap[normalizeFilterValue(r.ac)]) continue;
+      if (selStations.length > 0 && !selectedStationMap[normalizeFilterValue(r.station)]) continue;
+      if (selAtas.length > 0 && !selectedAtaMap[normalizeFilterValue(r.ata)]) continue;
+      if (statusVal && r.status !== statusVal) continue;
+      if (onlyMel && !r.isMel) continue;
+
+      var recTs = (timeBasis === "activity") ? (r.lastTs || r.ts) : r.ts;
+      if (cutoffTs > 0 && (recTs === 0 || recTs < cutoffTs)) continue;
+
+      if (q) {
+        var hay = (r.wo + " " + r.ac + " " + r.ata + " " + r.melRef + " " + r.station + " " + r.date + " " + r.lastActStr + " " + r.work_steps + " " + r.actions).toLowerCase();
+        if (!matchesSearchQuery(hay, q)) continue;
+      }
+
+      filteredRecords.push(r);
+      if (r.isMel) melRecords.push(r);
+    }
+
+    if (mainSortKey) sortArrayBy(filteredRecords, mainSortKey, mainSortAsc);
+
+    populateMelSubFilters();
+    applyMelSubFilter();
+
+    var bannerTxt = (selAcs.length === 1)
+      ? ("Uçak: " + displayFilterValue(selAcs[0]) + " (" + filteredRecords.length + " kayıt)")
+      : ("Seçili Uçaklar: " + (selAcs.length > 0 ? formatSelectedLabelsForButton(selAcs).join(", ") : "Tümü") + " (" + filteredRecords.length + " kayıt)");
+    setText("logbookAcBanner", bannerTxt);
+
+    renderMainTable();
+    renderLogbookTable();
+
+    setText("tabAll", "1. Tüm İş Emirleri (" + filteredRecords.length + ")");
+    setText("tabLogbook", "2. Logbook Tablosu (" + filteredRecords.length + ")");
+
+    if (filteredRecords.length > 0) selectRow(0);
+    else {
+      selectedIndex = -1;
+      clearDetail();
+    }
+    setStatus("Filtrelenen: " + filteredRecords.length + " kayıt | MEL/HIL: " + melFilteredRecords.length + " kayıt");
+  }
+
+  function applyMelSubFilter() {
+    var selRefs = getSelectedKeys(selectedMelRefMap);
+    var selCats = getSelectedKeys(selectedMelCatMap);
+    var mSt = getVal("melStatusFilter", "");
+    melFilteredRecords = [];
+    for (var i = 0; i < melRecords.length; i++) {
+      var r = melRecords[i];
+      if (selRefs.length > 0 && !selectedMelRefMap[normalizeFilterValue(r.melRef)]) continue;
+      if (selCats.length > 0 && !selectedMelCatMap[normalizeFilterValue(r.melCat)]) continue;
+      if (mSt && r.status !== mSt) continue;
+      melFilteredRecords.push(r);
+    }
+    if (melSortKey) sortArrayBy(melFilteredRecords, melSortKey, melSortAsc);
+    renderTableHeader("mel", "melHead");
+    renderMelTable();
+    setText("tabMel", "3. MEL / HIL Listesi (" + melFilteredRecords.length + ")");
+  }
+
+  function renderMainTable() {
+    var tbody = document.getElementById("gridBody");
+    if (!tbody) return;
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    var visCols = getVisibleCols("all");
+
+    for (var i = 0; i < filteredRecords.length; i++) {
+      var r = filteredRecords[i];
+      var tr = document.createElement("tr");
+      tr.setAttribute("data-rec-idx", String(i));
+
+      var rowClasses = [];
+      if (r.changeType === "YENİ") rowClasses.push("row-new");
+      else if (r.changeType === "İÇERİK DEĞİŞTİ" || r.changeType === "DURUM + İÇERİK") rowClasses.push("row-changed");
+      else if (r.changeType === "DURUM DEĞİŞTİ") rowClasses.push("row-status");
+      if (i === selectedIndex) rowClasses.push("selected");
+      tr.className = rowClasses.join(" ");
+
+      (function(idx) { tr.onclick = function() { selectRow(idx); }; })(i);
+
+      for (var c = 0; c < visCols.length; c++) {
+        var col = visCols[c];
+        var td = document.createElement("td");
+        td.setAttribute("data-col-id", col.id);
+        td.textContent = getMainCellValue(r, col.id);
+        if (col.id === "changeFlag" && r.changeType) {
+          td.className = (r.changeType === "YENİ") ? "tag-new" : ((r.changeType.indexOf("DURUM") !== -1) ? "tag-status" : "tag-changed");
+        }
+        if (col.id === "status") td.className = (r.status === "Open") ? "badge-open" : ((r.status === "Closed") ? "badge-closed" : "");
+        if (col.id === "melRef" && r.melRef) td.className = "badge-mel";
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function groupRecordsByAc() {
+    var groups = {};
+    var order = [];
+    for (var i = 0; i < filteredRecords.length; i++) {
+      var r = filteredRecords[i];
+      var key = r.ac || "UNKNOWN";
+      if (!groups[key]) { groups[key] = []; order.push(key); }
+      groups[key].push(r);
+    }
+    order.sort();
+    return { groups: groups, order: order };
+  }
+
+  function renderLogbookTable() {
+    var tbody = document.getElementById("logbookBody");
+    if (!tbody) return;
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    var visCols = getVisibleCols("logbook");
+    var gData = groupRecordsByAc();
+    var startNo = parseInt(getVal("startNoInp", "1"), 10) || 1;
+    var noCounter = startNo;
+
+    for (var g = 0; g < gData.order.length; g++) {
+      var acCode = gData.order[g];
+      var list = gData.groups[acCode];
+
+      var hdrTr = document.createElement("tr");
+      hdrTr.className = "ac-group-row";
+      var hdrTd = document.createElement("td");
+      hdrTd.colSpan = Math.max(1, visCols.length);
+      hdrTd.textContent = acCode;
+      hdrTr.appendChild(hdrTd);
+      tbody.appendChild(hdrTr);
+
+      for (var k = 0; k < list.length; k++) {
+        var r = list[k];
+        var tr = document.createElement("tr");
+        var curNo = noCounter++;
+        for (var c = 0; c < visCols.length; c++) {
+          var col = visCols[c];
+          var td = document.createElement("td");
+          td.setAttribute("data-col-id", col.id);
+          td.textContent = getLogbookCellValue(r, col.id, curNo);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+  }
+
+  function renderMelTable() {
+    var tbody = document.getElementById("melBody");
+    if (!tbody) return;
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    var visCols = getVisibleCols("mel");
+
+    for (var i = 0; i < melFilteredRecords.length; i++) {
+      var r = melFilteredRecords[i];
+      var tr = document.createElement("tr");
+      for (var c = 0; c < visCols.length; c++) {
+        var col = visCols[c];
+        var td = document.createElement("td");
+        td.setAttribute("data-col-id", col.id);
+        td.textContent = getMelCellValue(r, col.id);
+        if (col.id === "status") td.className = (r.status === "Open") ? "badge-open" : "badge-closed";
+        if (col.id === "melRef" && r.melRef) td.className = "badge-mel";
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function selectRow(idx) {
+    selectedIndex = idx;
+    var body = document.getElementById("gridBody");
+    if (body) {
+      var rows = body.getElementsByTagName("tr");
+      for (var i = 0; i < rows.length; i++) {
+        var rIdx = parseInt(rows[i].getAttribute("data-rec-idx"), 10);
+        var rec = filteredRecords[rIdx];
+        var cls = [];
+        if (rec) {
+          if (rec.changeType === "YENİ") cls.push("row-new");
+          else if (rec.changeType === "İÇERİK DEĞİŞTİ" || rec.changeType === "DURUM + İÇERİK") cls.push("row-changed");
+          else if (rec.changeType === "DURUM DEĞİŞTİ") cls.push("row-status");
+        }
+        if (rIdx === idx) cls.push("selected");
+        rows[i].className = cls.join(" ");
+      }
+    }
+    var r = filteredRecords[idx];
+    if (!r) return;
+
+    setVal("f_wo", r.wo);
+    setVal("f_status", r.status);
+    setVal("f_ac", r.ac);
+    setVal("f_ata", r.ata);
+    setVal("f_station", r.station);
+    setVal("f_date", r.date);
+    setVal("f_steps", formatMultiLineBlock(r.work_steps));
+    setVal("f_actions", formatMultiLineBlock(r.actions));
+  }
+
+  function clearDetail() {
+    var ids = ["f_wo","f_status","f_ac","f_ata","f_station","f_date","f_steps","f_actions"];
+    for (var i = 0; i < ids.length; i++) setVal(ids[i], "");
+  }
+
+  function saveDetailEdit() {
+    if (selectedIndex < 0 || !filteredRecords[selectedIndex]) return;
+    var r = filteredRecords[selectedIndex];
+    r.wo = trimS(getVal("f_wo", ""));
+    r.status = trimS(getVal("f_status", ""));
+    r.ac = trimS(getVal("f_ac", ""));
+    r.ata = trimS(getVal("f_ata", ""));
+    r.chp = r.ata.split("-")[0] || "";
+    r.station = trimS(getVal("f_station", ""));
+    r.date = trimS(getVal("f_date", ""));
+    r.numDate = toNumericDate(r.date);
+    r.work_steps = formatMultiLineBlock(getVal("f_steps", ""));
+    r.actions = formatMultiLineBlock(getVal("f_actions", ""));
+    r.isMel = detectMel(r);
+    r.melRef = extractMelCode(r.work_steps + " " + r.actions);
+    r.melCat = extractMelCat(r.work_steps + " " + r.actions);
+
+    computeRepetitiveItems();
+    applyFilter();
+    setStatus("Güncellendi: WO " + r.wo + " (" + r.ac + ")");
+  }
+
+  function cleanCellForTsv(s) {
+    return String(s || "").replace(/\r?\n/g, " / ").replace(/\t/g, " ");
+  }
+
+  function fallbackCopyText(txt, okMsg) {
+    var ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    var copied = false;
+    try { copied = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    setStatus(copied ? okMsg : "Panoya kopyalama tarayıcı tarafından engellendi.");
+  }
+
+  function copyTextToClipboard(txt, okMsg) {
+    if (!txt) {
+      setStatus("Kopyalanacak içerik bulunamadı.");
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() {
+        setStatus(okMsg);
+      }).catch(function() {
+        fallbackCopyText(txt, okMsg);
+      });
+    } else {
+      fallbackCopyText(txt, okMsg);
+    }
+  }
+
+  function getSelectedTableRowsOrText(tbodyId) {
+    try {
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        var rng = sel.getRangeAt(0);
+        var tbody = document.getElementById(tbodyId);
+        if (tbody) {
+          var rows = tbody.getElementsByTagName("tr");
+          var selectedLines = [];
+          for (var i = 0; i < rows.length; i++) {
+            if (rng.intersectsNode && rng.intersectsNode(rows[i])) {
+              var tds = rows[i].getElementsByTagName("td");
+              if (tds.length > 0) {
+                var rowCells = [];
+                for (var c = 0; c < tds.length; c++) {
+                  rowCells.push(cleanCellForTsv(tds[c].textContent));
+                }
+                selectedLines.push(rowCells.join("\t"));
+              }
+            }
+          }
+          if (selectedLines.length > 0) {
+            return { text: selectedLines.join("\r\n"), count: selectedLines.length };
+          }
+          var rawSel = trimS(sel.toString());
+          if (rawSel) return { text: rawSel, count: 1 };
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function copyCustomSelection(tbodyId, viewKey) {
+    var selObj = getSelectedTableRowsOrText(tbodyId);
+    if (selObj && selObj.text) {
+      copyTextToClipboard(selObj.text, "Seçili kısım panoya kopyalandı (" + selObj.count + " satır/alan).");
+      return;
+    }
+    if (viewKey === "all" && selectedIndex >= 0 && filteredRecords[selectedIndex]) {
+      var r = filteredRecords[selectedIndex];
+      var visCols = getVisibleCols("all");
+      var vals = [];
+      for (var c = 0; c < visCols.length; c++) {
+        vals.push(cleanCellForTsv(getMainCellValue(r, visCols[c].id)));
+      }
+      copyTextToClipboard(vals.join("\t"), "Seçili satır panoya kopyalandı (WO " + r.wo + ").");
+      return;
+    }
+    setStatus("Önce tablodan kopyalamak istediğiniz satırları veya metni seçin.");
+  }
+
+  function copyLogbookTsv() {
+    if (filteredRecords.length === 0) return;
+    var visCols = getVisibleCols("logbook");
+    if (visCols.length === 0) return;
+
+    var gData = groupRecordsByAc();
+    var startNo = parseInt(getVal("startNoInp", "1"), 10) || 1;
+    var noCounter = startNo;
+    var hdrChk = document.getElementById("incHdrChk");
+    var includeHdr = hdrChk ? hdrChk.checked : true;
+    var lines = [];
+
+    for (var g = 0; g < gData.order.length; g++) {
+      var acCode = gData.order[g];
+      var list = gData.groups[acCode];
+
+      var acRow = [acCode];
+      for (var x = 1; x < visCols.length; x++) acRow.push("");
+      lines.push(acRow.join("\t"));
+
+      if (includeHdr) {
+        var hdrLabels = [];
+        for (var h = 0; h < visCols.length; h++) hdrLabels.push(visCols[h].label);
+        lines.push(hdrLabels.join("\t"));
+      }
+
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        var curNo = noCounter++;
+        var rowVals = [];
+        for (var c = 0; c < visCols.length; c++) {
+          rowVals.push(cleanCellForTsv(getLogbookCellValue(r, visCols[c].id, curNo)));
+        }
+        lines.push(rowVals.join("\t"));
+      }
+    }
+
+    copyTextToClipboard(lines.join("\r\n"), "Logbook tablosu mevcut sütun sırası/görünürlüğüyle panoya kopyalandı (" + filteredRecords.length + " kayıt).");
+  }
+
+  function copyMelTsv() {
+    if (melFilteredRecords.length === 0) return;
+    var visCols = getVisibleCols("mel");
+    if (visCols.length === 0) return;
+
+    var hdrs = [];
+    for (var h = 0; h < visCols.length; h++) hdrs.push(visCols[h].label);
+    var lines = [hdrs.join("\t")];
+
+    for (var i = 0; i < melFilteredRecords.length; i++) {
+      var r = melFilteredRecords[i];
+      var rowVals = [];
+      for (var c = 0; c < visCols.length; c++) rowVals.push(cleanCellForTsv(getMelCellValue(r, visCols[c].id)));
+      lines.push(rowVals.join("\t"));
+    }
+    copyTextToClipboard(lines.join("\r\n"), "MEL / HIL listesi panoya kopyalandı (" + melFilteredRecords.length + " kayıt).");
+  }
+
+  function copyRepetitiveTsv() {
+    if (repetitiveDisplayRows.length === 0) return;
+    var visCols = getVisibleCols("repetitive");
+    if (visCols.length === 0) return;
+
+    var hdrs = [];
+    for (var h = 0; h < visCols.length; h++) hdrs.push(visCols[h].label);
+    var lines = [hdrs.join("\t")];
+    var count = 0;
+
+    for (var i = 0; i < repetitiveDisplayRows.length; i++) {
+      var entry = repetitiveDisplayRows[i];
+      if (entry.isGroupHeader) {
+        var grpRow = [entry.groupLabel];
+        for (var x = 1; x < visCols.length; x++) grpRow.push("");
+        lines.push(grpRow.join("\t"));
+        continue;
+      }
+      count++;
+      var rowVals = [];
+      for (var c = 0; c < visCols.length; c++) rowVals.push(cleanCellForTsv(getRepetitiveCellValue(entry, visCols[c].id)));
+      lines.push(rowVals.join("\t"));
+    }
+    copyTextToClipboard(lines.join("\r\n"), "Repetitive Items listesi panoya kopyalandı (" + count + " kayıt).");
+  }
+
+  function copyNewItemsTsv() {
+    if (newItemsFiltered.length === 0) return;
+    var visCols = getVisibleCols("newItems");
+    if (visCols.length === 0) return;
+
+    var hdrs = [];
+    for (var h = 0; h < visCols.length; h++) hdrs.push(visCols[h].label);
+    var lines = [hdrs.join("\t")];
+
+    for (var i = 0; i < newItemsFiltered.length; i++) {
+      var r = newItemsFiltered[i];
+      var rowVals = [];
+      for (var c = 0; c < visCols.length; c++) rowVals.push(cleanCellForTsv(getNewItemsCellValue(r, visCols[c].id)));
+      lines.push(rowVals.join("\t"));
+    }
+    copyTextToClipboard(lines.join("\r\n"), "New Items listesi panoya kopyalandı (" + newItemsFiltered.length + " kayıt).");
+  }
+
+  function triggerDownload(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportJson() {
+    if (filteredRecords.length === 0) {
+      setStatus("Dışa aktarılacak kayıt bulunamadı.");
+      return;
+    }
+    var blob = new Blob([JSON.stringify(filteredRecords, null, 2)], { type: "application/json;charset=utf-8" });
+    triggerDownload(blob, "amos_overview_export.json");
+    setStatus("JSON indirildi: amos_overview_export.json");
+  }
+
+  function exportCsv() {
+    if (filteredRecords.length === 0) {
+      setStatus("Dışa aktarılacak kayıt bulunamadı.");
+      return;
+    }
+    var lines = ["WO;STATUS;AC;ATA;MEL_REF;STATION;DATE;TIME;LAST_ACTION;SIGN;WORK_STEPS;ACTIONS"];
+    for (var i = 0; i < filteredRecords.length; i++) {
+      var r = filteredRecords[i];
+      var cols = [r.wo, r.status, r.ac, r.ata, r.melRef, r.station, r.date, r.time, r.lastActStr, r.sign, r.work_steps, r.actions];
+      var esc = [];
+      for (var j = 0; j < cols.length; j++) esc.push('"' + String(cols[j] || "").replace(/"/g, '""') + '"');
+      lines.push(esc.join(";"));
+    }
+    var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    triggerDownload(blob, "amos_overview_export.csv");
+    setStatus("CSV indirildi: amos_overview_export.csv");
+  }
+
+  function sanitizeSheetName(name) {
+    return String(name || "SHEET").replace(/[\\\/\?\*\[\]:]/g, "_").substring(0, 31);
+  }
+
+  function exportCleanExcel() {
+    if (filteredRecords.length === 0) {
+      setStatus("Dışa aktarılacak kayıt bulunamadı.");
+      return;
+    }
+    if (!window.XLSX) {
+      setStatus("SheetJS (XLSX) kütüphanesi yüklenemedi.");
+      return;
+    }
+    try {
+      var wb = XLSX.utils.book_new();
+      var visCols = getVisibleCols("logbook");
+      if (visCols.length === 0) visCols = viewColumns.logbook;
+
+      var gData = groupRecordsByAc();
+      var startNo = parseInt(getVal("startNoInp", "1"), 10) || 1;
+      var noCounter = startNo;
+
+      for (var g = 0; g < gData.order.length; g++) {
+        var acCode = gData.order[g];
+        var list = gData.groups[acCode];
+        var sheetRows = [];
+        sheetRows.push([acCode]);
+        sheetRows.push(visCols.map(function(c) { return c.label; }));
+
+        for (var k = 0; k < list.length; k++) {
+          var item = list[k];
+          var curNo = noCounter++;
+          var rArr = [];
+          for (var vc = 0; vc < visCols.length; vc++) {
+            rArr.push(getLogbookCellValue(item, visCols[vc].id, curNo));
+          }
+          sheetRows.push(rArr);
+        }
+
+        var ws = XLSX.utils.aoa_to_sheet(sheetRows);
+        XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(acCode));
+      }
+
+      var melCols = getVisibleCols("mel");
+      if (melCols.length === 0) melCols = viewColumns.mel;
+      var melRows = [melCols.map(function(c) { return c.label; })];
+      for (var mIdx = 0; mIdx < melFilteredRecords.length; mIdx++) {
+        var mr = melFilteredRecords[mIdx];
+        var mArr = [];
+        for (var mk = 0; mk < melCols.length; mk++) mArr.push(getMelCellValue(mr, melCols[mk].id));
+        melRows.push(mArr);
+      }
+      var wsMel = XLSX.utils.aoa_to_sheet(melRows);
+      XLSX.utils.book_append_sheet(wb, wsMel, "MEL_Listesi");
+
+      var wbOut = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      var blob = new Blob([wbOut], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      triggerDownload(blob, "amos_ucak_sheetleri.xlsx");
+      setStatus("Uçak bazlı sheet'ler indirildi (" + gData.order.length + " uçak + MEL_Listesi): amos_ucak_sheetleri.xlsx");
+    } catch (err) {
+      setStatus("Excel dışa aktarma hatası: " + (err && err.message ? err.message : err));
+    }
+  }
+
+  window.onload = function() {
+    document.body.onclick = function() { closeAllMultiMenus(); };
+    document.onmousemove = handleGlobalMouseMove;
+    document.onmouseup = handleGlobalMouseUp;
+    loadColumnLayoutFromDisk();
+    applySplitPaneWidths();
+    applyDetailFontSize();
+    refreshAllColumnHeadersAndBodies();
+    renderRepetitiveHorizontalList();
+    updateNewItemsSummaryAndTab(0, 0, 0);
+    setStatus("Hazır — XLS, XLSX veya PDF dosyası yükleyip arama/filtreleme ve dışa aktarma yapabilirsiniz.");
+  };
+</script>
+</head>
+<body>
+<div class="app">
+  <div class="toolbar">
+    <span class="brand">AMOS OVERVIEW</span>
+    <input type="file" id="filePicker" accept=".xls,.xlsx,.pdf" onchange="handleFileSelected(event)">
+    <button type="button" class="btn-blue" onclick="triggerFilePick()">Dosya Aç (XLS / XLSX / PDF)</button>
+    <input type="text" id="searchBox" placeholder="WO, AC, ATA, MEL, Sign ara..." onkeyup="syncSearchInputs('searchBox')">
+
+    <select id="timeFilter" onchange="applyFilter()">
+      <option value="0">Tüm Zamanlar</option>
+      <option value="6">Son 6 Saat</option>
+      <option value="12">Son 12 Saat</option>
+      <option value="24">Son 24 Saat</option>
+      <option value="48">Son 48 Saat</option>
+      <option value="72">Son 3 Gün</option>
+    </select>
+    <select id="timeBasisMode" onchange="applyFilter()" title="Hangi tarih-saat bilgisine göre filtrelensin">
+      <option value="activity">Baz: Son Aksiyon / Adım</option>
+      <option value="issue">Baz: Sadece Açılış (Issue)</option>
+    </select>
+    <select id="refTimeMode" onchange="applyFilter()" title="Saat filtresi referansı">
+      <option value="file">Ref: Dosyadaki Son Kayıt</option>
+      <option value="now">Ref: Şu Anki Saat</option>
+    </select>
+
+    <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+      <button type="button" id="acMultiBtn" class="ms-btn" onclick="toggleMultiMenu('acMenu', event)">A/C ▾</button>
+      <div id="acMenu" class="ms-menu"></div>
+    </div>
+
+    <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+      <button type="button" id="stationMultiBtn" class="ms-btn" onclick="toggleMultiMenu('stationMenu', event)">İstasyon ▾</button>
+      <div id="stationMenu" class="ms-menu"></div>
+    </div>
+
+    <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+      <button type="button" id="ataMultiBtn" class="ms-btn" onclick="toggleMultiMenu('ataMenu', event)">ATA ▾</button>
+      <div id="ataMenu" class="ms-menu"></div>
+    </div>
+
+    <select id="statusFilter" onchange="applyFilter()">
+      <option value="">Open + Closed</option>
+      <option value="Open">Sadece Open</option>
+      <option value="Closed">Sadece Closed</option>
+    </select>
+    <label class="chk-lbl"><input type="checkbox" id="onlyMelChk" onchange="applyFilter()"> Sadece MEL/HIL</label>
+
+    <button type="button" class="btn-green" onclick="exportCleanExcel()">XLSX İndir (Uçak Sheet)</button>
+    <button type="button" class="btn-green" onclick="exportCsv()">CSV İndir</button>
+    <button type="button" class="btn-amber" onclick="exportJson()">JSON İndir</button>
+  </div>
+
+  <div class="tabs">
+    <button type="button" id="tabAll" class="tab-btn active" onclick="switchTab('all')">1. Tüm İş Emirleri (0)</button>
+    <button type="button" id="tabLogbook" class="tab-btn" onclick="switchTab('logbook')">2. Logbook Tablosu (0)</button>
+    <button type="button" id="tabMel" class="tab-btn" onclick="switchTab('mel')">3. MEL / HIL Listesi (0)</button>
+    <button type="button" id="tabRepetitive" class="tab-btn" onclick="switchTab('repetitive')">4. Repetitive Items (0)</button>
+    <button type="button" id="tabNewItems" class="tab-btn" onclick="switchTab('newItems')">5. New Items (0)</button>
+  </div>
+
+  <div id="viewAll" class="main">
+    <div id="gridPane" class="grid-pane">
+      <div class="sub-bar">
+        <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+          <button type="button" class="ms-btn" onclick="toggleMultiMenu('allColsMenu', event)">Sütunlar ▾</button>
+          <div id="allColsMenu" class="ms-menu"></div>
+        </div>
+        <button type="button" class="btn-teal" onclick="copyCustomSelection('gridBody', 'all')">Seçili Alanı Kopyala</button>
+        <input type="text" id="subSearchBox" class="sub-search-inp" placeholder="Ara: apu, apu fuel, apu fu, 26..." onkeyup="syncSearchInputs('subSearchBox')">
+        <button type="button" class="btn-slate" onclick="clearSearchInputs()" title="Aramayı Temizle">X</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead id="gridHead"></thead>
+          <tbody id="gridBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="splitResizer" class="split-resizer" title="Sol ve sağ panel genişliğini ayarlamak için sürükleyin" onmousedown="startSplitResize(event)"></div>
+
+    <div id="detailPane" class="detail-pane">
+      <div class="field-row">
+        <div class="field-grp" style="flex:1;"><label>W/O</label><input type="text" id="f_wo"></div>
+        <div class="field-grp" style="flex:1;"><label>Durum</label><input type="text" id="f_status"></div>
+        <div class="field-grp" style="flex:1;"><label>A/C</label><input type="text" id="f_ac"></div>
+      </div>
+      <div class="field-row">
+        <div class="field-grp" style="flex:1;"><label>ATA</label><input type="text" id="f_ata"></div>
+        <div class="field-grp" style="flex:1;"><label>Station</label><input type="text" id="f_station"></div>
+        <div class="field-grp" style="flex:1;"><label>Date</label><input type="text" id="f_date"></div>
+      </div>
+      <div class="field-grp grow">
+        <div class="field-hdr">
+          <label>Work Steps</label>
+          <div class="font-ctrl">
+            <button type="button" class="font-btn" onclick="changeDetailFontSize(-1)" title="Yazıyı Küçült">A-</button>
+            <span id="fontSizeBadge" class="font-val">12px</span>
+            <button type="button" class="font-btn" onclick="changeDetailFontSize(1)" title="Yazıyı Büyüt">A+</button>
+          </div>
+        </div>
+        <textarea id="f_steps"></textarea>
+      </div>
+      <div class="field-grp grow">
+        <label>Actions</label>
+        <textarea id="f_actions"></textarea>
+      </div>
+      <div class="field-row">
+        <button type="button" class="btn-blue" onclick="saveDetailEdit()">Satırı Güncelle</button>
+        <button type="button" class="btn-slate" onclick="clearDetail()">Temizle</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="viewLogbook" class="pane-full hidden">
+    <div id="logbookAcBanner" class="ac-banner">Seçili Uçaklar: Tümü (0 kayıt)</div>
+    <div class="sub-bar">
+      <span style="color:#94a3b8;font-weight:700;">Başlangıç NO:</span>
+      <input type="text" id="startNoInp" value="1" style="width:65px;" onkeyup="renderLogbookTable()">
+      <label class="chk-lbl" style="color:#e2e8f0;"><input type="checkbox" id="incHdrChk" checked> Başlık satırını da kopyala</label>
+      <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+        <button type="button" class="ms-btn" onclick="toggleMultiMenu('logColsMenu', event)">Sütunlar ▾</button>
+        <div id="logColsMenu" class="ms-menu"></div>
+      </div>
+      <button type="button" class="btn-teal" onclick="copyCustomSelection('logbookBody', 'logbook')">Seçili Alanı Kopyala</button>
+      <button type="button" class="btn-purple" onclick="copyLogbookTsv()">Tüm Tabloyu Excel'e Kopyala</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead id="logbookHead"></thead>
+        <tbody id="logbookBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="viewMel" class="pane-full hidden">
+    <div class="sub-bar">
+      <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+        <button type="button" id="melRefMultiBtn" class="ms-btn" onclick="toggleMultiMenu('melRefMenu', event)">MEL Ref ▾</button>
+        <div id="melRefMenu" class="ms-menu"></div>
+      </div>
+
+      <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+        <button type="button" id="melCatMultiBtn" class="ms-btn" onclick="toggleMultiMenu('melCatMenu', event)">Cat ▾</button>
+        <div id="melCatMenu" class="ms-menu"></div>
+      </div>
+
+      <select id="melStatusFilter" onchange="applyMelSubFilter()">
+        <option value="">Open + Closed</option>
+        <option value="Open">Sadece Open</option>
+        <option value="Closed">Sadece Closed</option>
+      </select>
+      <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+        <button type="button" class="ms-btn" onclick="toggleMultiMenu('melColsMenu', event)">Sütunlar ▾</button>
+        <div id="melColsMenu" class="ms-menu"></div>
+      </div>
+      <button type="button" class="btn-teal" onclick="copyCustomSelection('melBody', 'mel')">Seçili Alanı Kopyala</button>
+      <button type="button" class="btn-amber" onclick="copyMelTsv()">MEL / HIL Listesini Panoya Kopyala</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead id="melHead"></thead>
+        <tbody id="melBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="viewRepetitive" class="pane-full hidden">
+    <div class="sub-bar">
+      <span style="color:#fbbf24;font-weight:700;">Son 10 Gün · Aynı A/C + ATA Chapter (Tarih Filtresinden Bağımsız)</span>
+      <button type="button" class="btn-red" onclick="ignoreSelectedRepetitive()">Ignore Et</button>
+      <button type="button" class="btn-slate" onclick="clearIgnoredRepetitive()">Ignore Sıfırla</button>
+      <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+        <button type="button" class="ms-btn" onclick="toggleMultiMenu('repColsMenu', event)">Sütunlar ▾</button>
+        <div id="repColsMenu" class="ms-menu"></div>
+      </div>
+      <button type="button" class="btn-teal" onclick="copyCustomSelection('repBody', 'repetitive')">Seçili Alanı Kopyala</button>
+      <button type="button" class="btn-purple" onclick="copyRepetitiveTsv()">Listeyi Excel'e Kopyala</button>
+    </div>
+    <div id="repetitiveHorizBar" class="rep-horiz-bar"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead id="repHead"></thead>
+        <tbody id="repBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="viewNewItems" class="pane-full hidden">
+    <div class="sub-bar">
+      <span style="color:#34d399;font-weight:700;">Vardiya Karşılaştırma · Önceki Dosyaya Göre Yeni, Değişen veya Açılan/Kapanan Kayıtlar</span>
+      <button type="button" class="btn-slate" onclick="resetShiftBaseline()">Referansı Şu Ana Sıfırla</button>
+      <div class="ms-wrap" onclick="if(event&&event.stopPropagation)event.stopPropagation();">
+        <button type="button" class="ms-btn" onclick="toggleMultiMenu('newColsMenu', event)">Sütunlar ▾</button>
+        <div id="newColsMenu" class="ms-menu"></div>
+      </div>
+      <button type="button" class="btn-teal" onclick="copyCustomSelection('newBody', 'newItems')">Seçili Alanı Kopyala</button>
+      <button type="button" class="btn-purple" onclick="copyNewItemsTsv()">Listeyi Excel'e Kopyala</button>
+    </div>
+    <div class="new-summary-bar">
+      <button type="button" id="pillNewAll" class="new-pill active" onclick="setNewCategoryFilter('ALL')">Tümü (<span id="newCntAll">0</span>)</button>
+      <button type="button" id="pillNewAdded" class="new-pill pill-added" onclick="setNewCategoryFilter('YENİ')">Yeni Girilen (<span id="newCntAdded">0</span>)</button>
+      <button type="button" id="pillNewChanged" class="new-pill pill-changed" onclick="setNewCategoryFilter('CHANGED')">İçeriği Değişen (<span id="newCntChanged">0</span>)</button>
+      <button type="button" id="pillNewStatus" class="new-pill pill-status" onclick="setNewCategoryFilter('STATUS')">Durumu Değişen (<span id="newCntStatus">0</span>)</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead id="newHead"></thead>
+        <tbody id="newBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="status" id="statusBar">Hazır — XLS, XLSX veya PDF dosyası yükleyip arama/filtreleme ve dışa aktarma yapabilirsiniz.</div>
+</div>
+</body>
+</html>
